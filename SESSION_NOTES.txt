@@ -2,7 +2,8 @@ BOUNCE STORM - SESSION NOTES (short memory for Claude; read this first)
 Updated: 2026-12-05
 
 WHERE THINGS ARE
-- Repo: github.com/gozarcripp/bounce-storm, branch gozarbloode/brave-volta-cwj1p8 (not merged into main)
+- Repo: github.com/gozarcripp/bounce-storm. MAIN = source of truth (David merged PR #1 on 2026-12-05).
+- Cloud session pushes to branch gozarbloode/brave-volta-cwj1p8; David merges it into main.
 - Files: index.html (browser game, gameplay reference, do not edit), GAME_DESIGN.md (decisions),
   TODO.md (checklist, one item at a time), CLAUDE.md (rules for Claude on the PC), this file
 - David's PC folder: C:\Users\david\OneDrive\Desktop\BOUNCESTORM
