@@ -1,0 +1,26 @@
+BOUNCE STORM - SESSION NOTES (short memory for Claude; read this first)
+Updated: 2026-12-05
+
+WHERE THINGS ARE
+- Repo: github.com/gozarcripp/bounce-storm, branch gozarbloode/brave-volta-cwj1p8 (not merged into main)
+- Files: index.html (browser game, gameplay reference, do not edit), GAME_DESIGN.md (decisions),
+  TODO.md (checklist, one item at a time), CLAUDE.md (rules for Claude on the PC), this file
+- David's PC folder: C:\Users\david\OneDrive\Desktop\BOUNCESTORM
+- Commit alias: brandy / brandy@users.noreply.github.com
+- Planning session = cloud Claude (cannot reach the PC). Builder = Claude Code on David's PC (not installed yet).
+
+KEY DECISIONS (full list in GAME_DESIGN.md)
+- Mobile shmup: Android first, then iOS. Unity 6.6 URP 3D, toon-shaded anime, Teen rating, cute not sexy
+- Keep the water exactly as it is; slower, more dramatic slow-motion replays; homage boss taunts
+- Offline only, local high scores; money model undecided
+- Feature order: power-ups > characters > stages/bosses > story chats (last)
+
+STATUS
+- Unity Hub + 6.6 installed. David has an Android phone (no Mac, no iPhone).
+- Step 1 (Android module?) David says done.
+- Clone into the PC folder failed with "fatal" (the folder probably isn't empty). Gave the init+fetch fix.
+- Next: David installs Claude Code on the PC, opens it in the folder, says "do the next TODO item".
+
+OPEN QUESTIONS
+- Exact text of the clone error (if the fix fails)
+- Merge the branch into main? (needs David's OK)
