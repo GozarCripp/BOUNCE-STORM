@@ -14,8 +14,8 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Put the browser version in the repo (`index.html`)
 - [x] Planning interview → `GAME_DESIGN.md`, `CLAUDE.md`
 - [x] Clone this repo into `C:\Users\david\OneDrive\Desktop\BOUNCESTORM` and install Claude Code on the PC
-- [ ] Add the Android build module to Unity 6.6 (Unity Hub → Installs → Add modules)
-- [ ] Create the Unity 6.6 URP 3D project in `unity/` (`new-unity-project` skill, guided mode) with git and a Unity .gitignore
+- [x] Add the Android build module to Unity 6.6 (Unity Hub → Installs → Add modules)
+- [x] Create the Unity 6.6 URP 3D project in `unity/` (`new-unity-project` skill, guided mode) with git and a Unity .gitignore
 - [ ] Set the visual baseline: toon shader and outlines, portrait 9:16 camera, URP mobile quality
 
 ## Phase 1 — Port core gameplay (placeholder shapes)
