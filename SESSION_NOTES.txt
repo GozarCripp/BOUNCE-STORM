@@ -19,7 +19,7 @@ KEY DECISIONS (full list in GAME_DESIGN.md)
 STATUS
 - Unity Hub + 6.6 installed. David has an Android phone (no Mac, no iPhone).
 - Step 1 (Android module?) David says done.
-- Clone into the PC folder failed with "fatal" (the folder probably isn't empty). Gave the init+fetch fix.
+- PC folder now linked to GitHub (git pull origin main done 2026-12-05).
 - Next: David installs Claude Code on the PC, opens it in the folder, says "do the next TODO item".
 
 OPEN QUESTIONS
