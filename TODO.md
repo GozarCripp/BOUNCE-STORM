@@ -16,7 +16,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Clone this repo into `C:\Users\david\OneDrive\Desktop\BOUNCESTORM` and install Claude Code on the PC
 - [x] Add the Android build module to Unity 6.6 (Unity Hub → Installs → Add modules)
 - [x] Create the Unity 6.6 URP 3D project in `unity/` (`new-unity-project` skill, guided mode) with git and a Unity .gitignore
-- [ ] Set the visual baseline: toon shader and outlines, portrait 9:16 camera, URP mobile quality
+- [x] Set the visual baseline: toon shader and outlines, portrait 9:16 camera, URP mobile quality
 
 ## Phase 1 — Port core gameplay (placeholder shapes)
 - [ ] Drag-anywhere movement + auto-fire (keyboard in editor)

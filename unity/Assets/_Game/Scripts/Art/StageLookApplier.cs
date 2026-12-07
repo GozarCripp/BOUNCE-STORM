@@ -1,0 +1,78 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace BounceStorm.Art
+{
+    public enum StageLookId { Day, Sunset, Night }
+
+    // Applies one of the day / sunset / night looks from the Palette to the
+    // sun, ambient light, fog and sky. Lives on the scene's "Stage Look" object.
+    [ExecuteAlways]
+    public class StageLookApplier : MonoBehaviour
+    {
+        public StageLookId Look = StageLookId.Day;
+        public Light Sun;
+        public Material SkyMaterial;
+        [Tooltip("Fog fades in between these distances, like the browser version (150 to 330).")]
+        public Vector2 FogRange = new Vector2(150f, 330f);
+
+        static readonly int TopColor = Shader.PropertyToID("_TopColor");
+        static readonly int HorizonColor = Shader.PropertyToID("_HorizonColor");
+        static readonly int BottomColor = Shader.PropertyToID("_BottomColor");
+        static readonly int SunColor = Shader.PropertyToID("_SunColor");
+        static readonly int SunDirection = Shader.PropertyToID("_SunDirection");
+
+        public static Palette.StageLook Get(StageLookId id) => id switch
+        {
+            StageLookId.Sunset => Palette.Sunset,
+            StageLookId.Night => Palette.Night,
+            _ => Palette.Day,
+        };
+
+        void OnEnable() => Apply();
+        void OnValidate() => Apply();
+
+        public void Apply()
+        {
+            var look = Get(Look);
+
+            if (Sun != null)
+            {
+                Sun.color = look.Sun;
+                Sun.intensity = look.SunIntensity;
+                Sun.transform.rotation = Quaternion.LookRotation(look.SunDirection.normalized, Vector3.up);
+            }
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = look.AmbientSky * look.AmbientIntensity;
+            RenderSettings.ambientEquatorColor = Color.Lerp(look.AmbientSky, look.AmbientGround, 0.5f) * look.AmbientIntensity;
+            RenderSettings.ambientGroundColor = look.AmbientGround * look.AmbientIntensity;
+            // Write the probe directly so shaders see the gradient at once,
+            // without waiting for a lighting bake.
+            var sh = new SphericalHarmonicsL2();
+            sh.AddAmbientLight(RenderSettings.ambientEquatorColor);
+            sh.AddDirectionalLight(Vector3.up, RenderSettings.ambientSkyColor - RenderSettings.ambientEquatorColor, 1f);
+            sh.AddDirectionalLight(Vector3.down, RenderSettings.ambientGroundColor - RenderSettings.ambientEquatorColor, 1f);
+            RenderSettings.ambientProbe = sh;
+
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = look.Horizon;
+            RenderSettings.fogStartDistance = FogRange.x;
+            RenderSettings.fogEndDistance = FogRange.y;
+
+            if (SkyMaterial != null)
+            {
+                SkyMaterial.SetColor(TopColor, look.SkyTop);
+                SkyMaterial.SetColor(HorizonColor, look.Horizon);
+                SkyMaterial.SetColor(BottomColor, look.Horizon);
+                SkyMaterial.SetColor(SunColor, look.Sun);
+                SkyMaterial.SetVector(SunDirection, look.SkySunDirection.normalized);
+                RenderSettings.skybox = SkyMaterial;
+            }
+
+            if (Sun != null)
+                RenderSettings.sun = Sun;
+        }
+    }
+}
