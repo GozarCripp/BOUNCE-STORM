@@ -16,8 +16,9 @@ namespace BounceStorm.Gameplay
         public const float PlayerMinX = -22f, PlayerMaxX = 22f;
         public const float PlayerMinZ = -33f, PlayerMaxZ = 30f;
 
-        // Shots are removed once they pass the top of the view.
-        public const float ShotMaxZ = 44f;
+        // Shots are removed once they leave the screen; this is the hard limit where
+        // the fog has fully hidden them (browser fog ends 330 units from the camera).
+        public const float ShotMaxZ = 260f;
 
         public static Vector3 FromBrowser(float x, float y, float height = 0f) =>
             new Vector3(x * UnitsPerGamePixel - Width * 0.5f, height, 36f - y * UnitsPerGamePixel);

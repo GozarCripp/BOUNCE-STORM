@@ -64,17 +64,28 @@ namespace BounceStorm.Gameplay
         void MoveShots(float dt)
         {
             Vector3 step = new Vector3(0f, 0f, ShotSpeed * dt);
+            var cam = Camera.main;
             for (int i = _active.Count - 1; i >= 0; i--)
             {
                 Transform s = _active[i];
                 s.position += step;
-                if (s.position.z > Playfield.ShotMaxZ)
+                if (IsGone(cam, s.position))
                 {
                     s.gameObject.SetActive(false);
                     _active.RemoveAt(i);
                     _pool.Push(s);
                 }
             }
+        }
+
+        // A shot is finished once it has flown off the top of the screen, or so far
+        // away that the fog has swallowed it (the top of a tall phone shows sky).
+        static bool IsGone(Camera cam, Vector3 pos)
+        {
+            if (pos.z > Playfield.ShotMaxZ) return true;
+            if (cam == null) return false;
+            Vector3 vp = cam.WorldToViewportPoint(pos);
+            return vp.y > 1.02f || vp.x < -0.05f || vp.x > 1.05f || vp.z <= 0f;
         }
 
         void OnDestroy()

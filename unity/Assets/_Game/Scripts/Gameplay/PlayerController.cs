@@ -35,9 +35,71 @@ namespace BounceStorm.Gameplay
             if (!UpdateDrag())
                 UpdateKeyboard(dt);
 
-            transform.position = Playfield.ClampPlayer(transform.position);
+            Vector3 clamped = ClampToView(transform.position);
+            if (!Dragging)
+            {
+                // Stop pushing into a wall so she doesn't stick there or lean into it.
+                if (!Mathf.Approximately(clamped.x, transform.position.x)) Velocity = new Vector3(0f, Velocity.y, Velocity.z);
+                if (!Mathf.Approximately(clamped.z, transform.position.z)) Velocity = new Vector3(Velocity.x, Velocity.y, 0f);
+            }
+            transform.position = clamped;
             if (Dragging)
                 Velocity = (transform.position - before) / dt;
+        }
+
+        [Header("Screen limits (her whole body stays on screen)")]
+        [Tooltip("Half her body width in world units.")]
+        public float BodyRadius = 1.4f;
+        [Tooltip("Top of her head above the water, in world units.")]
+        public float BodyHeight = 8f;
+        [Tooltip("Gap between her and the screen edge, as a share of the screen.")]
+        [Range(0f, 0.1f)] public float ScreenMargin = 0.01f;
+
+        // Keeps her whole body inside what the camera sees. The camera looks down at an
+        // angle, so the screen covers less width near the bottom than near the top; the
+        // limits are worked out from the camera every frame, so any phone shape works.
+        public Vector3 ClampToView(Vector3 p)
+        {
+            var cam = Camera.main;
+            if (cam == null)
+                return Playfield.ClampPlayer(p);
+
+            // Bottom edge: her base on the water. Top edge: the top of her head,
+            // and never past the far end of the playfield.
+            float minZ = PointOnPlane(cam, new Vector2(0.5f, ScreenMargin), 0f, out var low)
+                ? low.z + BodyRadius    // her front edge, not her centre
+                : Playfield.PlayerMinZ;
+            float maxZ = Playfield.PlayerMaxZ;
+            if (PointOnPlane(cam, new Vector2(0.5f, 1f - ScreenMargin), BodyHeight, out var high))
+                maxZ = Mathf.Min(maxZ, high.z);
+            p.z = Mathf.Clamp(p.z, minZ, Mathf.Max(minZ, maxZ));
+
+            // Sides at this depth, checked at her base and at her head (the head is
+            // nearer the camera, where the view is narrower); the tighter one wins.
+            float half = HalfWidthAt(cam, p.z, 0f);
+            half = Mathf.Min(half, HalfWidthAt(cam, p.z, BodyHeight));
+            half = Mathf.Max(0f, half - BodyRadius);
+            p.x = Mathf.Clamp(p.x, -half, half);
+            return p;
+        }
+
+        float HalfWidthAt(Camera cam, float z, float height)
+        {
+            float vy = cam.WorldToViewportPoint(new Vector3(0f, height, z)).y;
+            return PointOnPlane(cam, new Vector2(1f - ScreenMargin, vy), height, out var edge)
+                ? Mathf.Abs(edge.x)
+                : Playfield.PlayerMaxX;
+        }
+
+        static bool PointOnPlane(Camera cam, Vector2 viewport, float height, out Vector3 point)
+        {
+            Ray ray = cam.ViewportPointToRay(new Vector3(viewport.x, viewport.y, 0f));
+            point = default;
+            if (ray.direction.y >= -1e-4f) return false;   // looking at the sky, never hits
+            float t = (height - ray.origin.y) / ray.direction.y;
+            if (t <= 0f) return false;
+            point = ray.origin + ray.direction * t;
+            return true;
         }
 
         bool UpdateDrag()
@@ -67,7 +129,7 @@ namespace BounceStorm.Gameplay
         public void ApplyDrag(Vector2 screenDelta, int screenWidth)
         {
             float unitsPerPixel = Playfield.Width / Mathf.Max(1, screenWidth) * DragScale;
-            transform.position = Playfield.ClampPlayer(
+            transform.position = ClampToView(
                 transform.position + new Vector3(screenDelta.x, 0f, screenDelta.y) * unitsPerPixel);
         }
 
