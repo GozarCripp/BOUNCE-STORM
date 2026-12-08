@@ -19,7 +19,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Set the visual baseline: toon shader and outlines, portrait 9:16 camera, URP mobile quality
 
 ## Phase 1 — Port core gameplay (placeholder shapes)
-- [ ] Drag-anywhere movement + auto-fire (keyboard in editor)
+- [x] Drag-anywhere movement + auto-fire (keyboard in editor)
 - [ ] Player shots: spread shot and focus shot
 - [ ] Enemy bullets, hit detection, bullet pooling
 - [ ] Enemy waves: saucer, flamingo, beach-ball turret
