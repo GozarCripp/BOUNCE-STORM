@@ -3,36 +3,64 @@ using UnityEngine;
 
 namespace BounceStorm.Gameplay
 {
+    // One live player shot. Damage is read by hit detection (next TODO items).
+    public class PlayerShot
+    {
+        public Transform Transform;
+        public Vector3 Velocity;
+        public float Damage;
+    }
+
     // Auto-fire: while the player is alive she always shoots, like the design asks.
-    // For now a single straight stream at the browser's rate (one volley every
-    // 5 frames = 12 per second). Spread and focus patterns are the next TODO item.
+    // One volley every 5 frames (12 per second), as in the browser version:
+    //  - Spread (normal): 3 shots fanned at -0.16, 0, +0.16 rad, 15 px/frame, 1.2 damage each.
+    //  - Focus (Shift):   2 parallel shots 12 px apart, 16 px/frame, 2 damage each.
+    //    Narrower but harder hitting, for bosses.
     public class PlayerShooter : MonoBehaviour
     {
         public PlayerController Player;
         [Tooltip("Shot prefab or template object (deactivated copies are pooled).")]
         public GameObject ShotTemplate;
 
-        [Header("Browser values")]
-        public float ShotsPerSecond = Playfield.FrameRate / 5f;   // 12
-        public float ShotSpeed = Playfield.Speed(15f);            // 90 units/s
+        [Header("Rate")]
+        public float ShotsPerSecond = Playfield.FrameRate / 5f;   // 12 volleys/s
         [Tooltip("Spawn ahead of the ship (browser: 30 game px).")]
         public float MuzzleOffset = 3f;
         public float ShotHeight = 2f;
 
+        [Header("Spread shot")]
+        public float SpreadSpeed = Playfield.Speed(15f);          // 90 units/s
+        [Tooltip("Fan angles in radians (browser: -0.16, 0, 0.16).")]
+        public float[] SpreadAngles = { -0.16f, 0f, 0.16f };
+        public float SpreadDamage = 1.2f;
+
+        [Header("Focus shot")]
+        public float FocusSpeed = Playfield.Speed(16f);           // 96 units/s
+        [Tooltip("Sideways offset of each focus shot (browser: 6 game px).")]
+        public float FocusOffset = 0.6f;
+        public float FocusDamage = 2f;
+
         public bool Firing = true;
+        public IReadOnlyList<PlayerShot> Shots => _active;
         public int ActiveShots => _active.Count;
         public int ShotsFired { get; private set; }
 
-        readonly List<Transform> _active = new List<Transform>();
-        readonly Stack<Transform> _pool = new Stack<Transform>();
+        readonly List<PlayerShot> _active = new List<PlayerShot>();
+        readonly Stack<PlayerShot> _pool = new Stack<PlayerShot>();
         float _cooldown;
         Transform _container;
+        Quaternion _templateTilt = Quaternion.identity;
 
         void Awake()
         {
             if (Player == null) Player = GetComponent<PlayerController>();
             _container = new GameObject("Player Shots").transform;
-            if (ShotTemplate != null) ShotTemplate.SetActive(false);
+            if (ShotTemplate != null)
+            {
+                // The template lies along +Z; keep that tilt when aiming each shot.
+                _templateTilt = ShotTemplate.transform.localRotation;
+                ShotTemplate.SetActive(false);
+            }
         }
 
         void Update()
@@ -49,36 +77,59 @@ namespace BounceStorm.Gameplay
             if (_cooldown > 0f) return;
             _cooldown += 1f / ShotsPerSecond;
             if (_cooldown < 0f) _cooldown = 0f;   // don't burst after a hitch
-            Spawn(transform.position + new Vector3(0f, ShotHeight, MuzzleOffset));
+            FireVolley(Player != null && Player.Focus);
         }
 
-        void Spawn(Vector3 pos)
+        public void FireVolley(bool focus)
         {
-            Transform shot = _pool.Count > 0 ? _pool.Pop() : Instantiate(ShotTemplate, _container).transform;
-            shot.position = pos;
-            shot.gameObject.SetActive(true);
+            Vector3 muzzle = transform.position + new Vector3(0f, ShotHeight, MuzzleOffset);
+            if (focus)
+            {
+                Spawn(muzzle + Vector3.left * FocusOffset, Vector3.forward * FocusSpeed, FocusDamage);
+                Spawn(muzzle + Vector3.right * FocusOffset, Vector3.forward * FocusSpeed, FocusDamage);
+            }
+            else
+            {
+                foreach (float a in SpreadAngles)
+                    Spawn(muzzle, new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * SpreadSpeed, SpreadDamage);
+            }
+        }
+
+        void Spawn(Vector3 pos, Vector3 velocity, float damage)
+        {
+            PlayerShot shot = _pool.Count > 0
+                ? _pool.Pop()
+                : new PlayerShot { Transform = Instantiate(ShotTemplate, _container).transform };
+            shot.Velocity = velocity;
+            shot.Damage = damage;
+            shot.Transform.SetPositionAndRotation(pos, Quaternion.LookRotation(velocity) * _templateTilt);
+            shot.Transform.gameObject.SetActive(true);
             _active.Add(shot);
             ShotsFired++;
         }
 
         void MoveShots(float dt)
         {
-            Vector3 step = new Vector3(0f, 0f, ShotSpeed * dt);
             var cam = Camera.main;
             for (int i = _active.Count - 1; i >= 0; i--)
             {
-                Transform s = _active[i];
-                s.position += step;
-                if (IsGone(cam, s.position))
-                {
-                    s.gameObject.SetActive(false);
-                    _active.RemoveAt(i);
-                    _pool.Push(s);
-                }
+                PlayerShot s = _active[i];
+                s.Transform.position += s.Velocity * dt;
+                if (IsGone(cam, s.Transform.position))
+                    Recycle(i);
             }
         }
 
-        // A shot is finished once it has flown off the top of the screen, or so far
+        // Called by hit detection when a shot hits something.
+        public void Recycle(int index)
+        {
+            PlayerShot s = _active[index];
+            s.Transform.gameObject.SetActive(false);
+            _active.RemoveAt(index);
+            _pool.Push(s);
+        }
+
+        // A shot is finished once it has flown off the screen, or so far
         // away that the fog has swallowed it (the top of a tall phone shows sky).
         static bool IsGone(Camera cam, Vector3 pos)
         {
