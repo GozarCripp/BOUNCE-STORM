@@ -76,6 +76,17 @@ namespace BounceStorm.Gameplay
             _pools[(int)e.Type].Push(e);
         }
 
+        // Bomb blast: damages every enemy on screen; the ones it destroys score as kills.
+        public void DamageAll(float damage)
+        {
+            for (int i = _active.Count - 1; i >= 0; i--)
+            {
+                if (i >= _active.Count) continue;      // a kill removed more than one entry
+                var e = _active[i];
+                if (e.Alive) e.Target.TakeDamage(damage);
+            }
+        }
+
         // Removes every enemy on screen without scoring (boss kill, game over).
         public void ClearAll()
         {

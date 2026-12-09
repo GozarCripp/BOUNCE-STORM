@@ -26,7 +26,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Boss fight: arrival after the waves, 3 phases and their patterns, defeat, stage clear (placeholder model)
 - [x] Boss health bar, name and taunt bubbles (HUD)
 - [x] Score, chain multiplier, graze bonus, bomb gauge
-- [ ] Bomb, lives, game over, local high score save
+- [x] Bomb, lives, game over, local high score save
 - [ ] Easy and Arcade modes (Easy = bigger hitbox, continues)
 - [ ] Balance pass on the phone: staying in the middle and wiggling beats the waves too easily (David's play-test). Ideas: waves from the sides and from behind, enemies that sweep the centre, aim that leads her movement, denser fire later in a stage
 

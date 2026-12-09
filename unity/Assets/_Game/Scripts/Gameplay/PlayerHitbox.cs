@@ -48,13 +48,14 @@ namespace BounceStorm.Gameplay
 
         bool _blink;
 
-        // Safe time with no blinking (browser: 500 frames after a boss kill).
-        public void Protect(float seconds)
+        // Safe time. blink: flash her like after a hit (bomb, respawn); off for the
+        // quiet safety after a boss kill. Never shortens time she already has.
+        public void Protect(float seconds, bool blink = false)
         {
             if (seconds <= Invulnerable) return;
             Invulnerable = seconds;
-            _blink = false;
-            SetVisible(true);
+            _blink = blink;
+            if (!blink) SetVisible(true);
         }
 
         void OnDisable()
