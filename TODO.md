@@ -34,7 +34,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Water shader matching the browser version (top priority, keep it as is)
 - [x] Sky + day/sunset/night stage looks
 - [x] Islands, palms and floating props (placeholders)
-- [ ] Bloom/tonemapping post-processing (URP Volume)
+- [x] Bloom/tonemapping post-processing (URP Volume)
 - [ ] Slow-motion replay camera: slower, panning, dramatic (Cinemachine)
 
 ## Phase 3 — Mobile

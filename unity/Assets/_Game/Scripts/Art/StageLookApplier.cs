@@ -25,6 +25,7 @@ namespace BounceStorm.Art
         static readonly int SunColor = Shader.PropertyToID("_SunColor");
         static readonly int SunDirection = Shader.PropertyToID("_SunDirection");
         static readonly int CloudColor = Shader.PropertyToID("_CloudColor");
+        static readonly int ExposureId = Shader.PropertyToID("_BS_Exposure");
 
         public static Palette.StageLook Get(StageLookId id) => id switch
         {
@@ -81,6 +82,8 @@ namespace BounceStorm.Art
                 SkyMaterial.SetVector(SunDirection, look.SkySunDirection.normalized);
                 RenderSettings.skybox = SkyMaterial;
             }
+
+            Shader.SetGlobalFloat(ExposureId, look.Exposure);   // FinalGrade pass
 
             if (WaterMaterial != null)
             {
