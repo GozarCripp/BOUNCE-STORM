@@ -60,7 +60,7 @@ namespace BounceStorm.Gameplay
         // limits are worked out from the camera every frame, so any phone shape works.
         public Vector3 ClampToView(Vector3 p)
         {
-            var cam = Camera.main;
+            var cam = Playfield.ViewCamera;
             if (cam == null)
                 return Playfield.ClampPlayer(p);
 

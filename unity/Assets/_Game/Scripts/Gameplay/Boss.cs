@@ -14,7 +14,7 @@ namespace BounceStorm.Gameplay
     //   Hits make her pop 3% bigger but don't flash her white (the prefab leaves
     //   ShotTarget.FlashRenderers empty): the player's stream hits her ~12 times a
     //   second, so a flash would keep her white for most of the fight.
-    //   Defeat: she shakes for 110 frames (the slow-mo replay comes with the replay camera),
+    //   Defeat: she shakes until the slow-mo replay ends (ReplayDirector calls Leave), or 110 frames without one,
     //   then leaves and the stage is cleared.
     [RequireComponent(typeof(ShotTarget))]
     public class Boss : MonoBehaviour
@@ -228,8 +228,9 @@ namespace BounceStorm.Gameplay
             Defeated?.Invoke(this);
         }
 
-        void Leave()
+        public void Leave()
         {
+            if (!gameObject.activeSelf) return;
             gameObject.SetActive(false);
             Finished?.Invoke(this);
         }

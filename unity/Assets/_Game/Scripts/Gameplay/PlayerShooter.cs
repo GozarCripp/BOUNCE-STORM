@@ -110,7 +110,7 @@ namespace BounceStorm.Gameplay
 
         void MoveShots(float dt)
         {
-            var cam = Camera.main;
+            var cam = Playfield.ViewCamera;
             for (int i = _active.Count - 1; i >= 0; i--)
             {
                 PlayerShot s = _active[i];

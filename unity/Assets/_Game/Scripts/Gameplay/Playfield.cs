@@ -47,7 +47,7 @@ namespace BounceStorm.Gameplay
             if (_stretchFrame == Time.frameCount && _stretch > 0f) return _stretch;
             _stretchFrame = Time.frameCount;
             _stretch = 1f;
-            var cam = Camera.main;
+            var cam = ViewCamera;
             if (cam == null) return _stretch;
             Ray top = cam.ViewportPointToRay(new Vector3(0.5f, 1f, 0f));
             float visibleTopZ = ShotMaxZ;
@@ -57,6 +57,10 @@ namespace BounceStorm.Gameplay
             _stretch = Mathf.Max(1f, (visibleTopZ + margin - TopZ) / (30f * UnitsPerGamePixel));
             return _stretch;
         }
+
+        // The gameplay camera's view for playfield maths; a replay camera never changes it.
+        public static Camera View { get; set; }
+        public static Camera ViewCamera => View != null ? View : Camera.main;
 
         // Browser speeds are game pixels per 60 fps frame; this gives world units per second.
         public static float Speed(float gamePixelsPerFrame) => gamePixelsPerFrame * UnitsPerGamePixel * FrameRate;

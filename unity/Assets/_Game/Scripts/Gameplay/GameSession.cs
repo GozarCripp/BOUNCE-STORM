@@ -86,6 +86,8 @@ namespace BounceStorm.Gameplay
 
         float _stateTime;         // seconds in the current state (unscaled; the world freezes at game over)
         float _bombLock;          // frames
+        bool _downShown;
+        public BounceStorm.CameraRig.ReplayDirector Replay;
 
         void Awake()
         {
@@ -136,7 +138,9 @@ namespace BounceStorm.Gameplay
                     break;
 
                 case State.Dying:
-                    if (_stateTime * Playfield.FrameRate >= DyingFrames)
+                    // Browser: she stays in view through the death replay and pops at 70%.
+                    if (!_downShown && (Replay == null || !Replay.Active || Replay.Progress >= 0.7f)) ShowDown();
+                    if (_stateTime * Playfield.FrameRate >= DyingFrames && (Replay == null || !Replay.Active))
                     {
                         if (Lives <= 0) EnterGameOver();
                         else Respawn();
@@ -162,6 +166,7 @@ namespace BounceStorm.Gameplay
         public bool TryBomb()
         {
             if (Current != State.Playing || Bombs <= 0 || _bombLock > 0f) return false;
+            if (Replay != null && Replay.Active) return false;   // browser: no bomb during a replay
             Bombs--;
             _bombLock = BombLockFrames;
             if (Hitbox != null) Hitbox.Protect(BombSafeFrames / Playfield.FrameRate, blink: true);
@@ -181,10 +186,19 @@ namespace BounceStorm.Gameplay
         {
             if (Current != State.Playing) return;
             Lives = Mathf.Max(0, Lives - 1);
-            if (HitWave != null && Player != null) HitWave.Play(Player.transform.position, new Color(1f, 0.24f, 0.55f, 1f), 160f, 10f);
-            SetPlayerActive(false);
+            SetPlayerActive(false, keepVisuals: true);
+            _downShown = false;
             Enter(State.Dying);
             LifeLost?.Invoke();
+        }
+
+        // She vanishes with a pink ring.
+        void ShowDown()
+        {
+            _downShown = true;
+            if (HitWave != null && Player != null) HitWave.Play(Player.transform.position, new Color(1f, 0.24f, 0.55f, 1f), 160f, 10f);
+            if (PlayerVisuals != null)
+                foreach (var g in PlayerVisuals) if (g != null) g.SetActive(false);
         }
 
         void Respawn()
@@ -201,12 +215,12 @@ namespace BounceStorm.Gameplay
             Respawned?.Invoke();
         }
 
-        void SetPlayerActive(bool on)
+        void SetPlayerActive(bool on, bool keepVisuals = false)
         {
             if (Player != null) Player.enabled = on;
             if (Shooter != null) Shooter.enabled = on;
             if (Hitbox != null) Hitbox.enabled = on;   // no hits or grazes while she's down (browser)
-            if (PlayerVisuals != null)
+            if (PlayerVisuals != null && !keepVisuals)
                 foreach (var g in PlayerVisuals) if (g != null) g.SetActive(on);
         }
 

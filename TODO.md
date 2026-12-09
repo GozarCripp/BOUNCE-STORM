@@ -35,7 +35,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Sky + day/sunset/night stage looks
 - [x] Islands, palms and floating props (placeholders)
 - [x] Bloom/tonemapping post-processing (URP Volume)
-- [ ] Slow-motion replay camera: slower, panning, dramatic (Cinemachine)
+- [x] Slow-motion replay camera: slower, panning, dramatic (Cinemachine)
 - [ ] Ponytail audit (`/ponytail-audit`) of the gameplay and look code: report ranked findings to David, then add the ones he picks as fix items
 
 ## Phase 3 — Mobile
