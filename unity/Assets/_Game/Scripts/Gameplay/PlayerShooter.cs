@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BounceStorm.Gameplay
 {
-    // One live player shot. Damage is read by hit detection (next TODO items).
+    // One live player shot; ShotTarget takes its damage when it hits.
     public class PlayerShot
     {
         public Transform Transform;
@@ -41,9 +41,6 @@ namespace BounceStorm.Gameplay
         public float FocusDamage = 2f;
 
         public bool Firing = true;
-        public IReadOnlyList<PlayerShot> Shots => _active;
-        public int ActiveShots => _active.Count;
-        public int ShotsFired { get; private set; }
 
         readonly List<PlayerShot> _active = new List<PlayerShot>();
         readonly Stack<PlayerShot> _pool = new Stack<PlayerShot>();
@@ -105,7 +102,6 @@ namespace BounceStorm.Gameplay
             shot.Transform.SetPositionAndRotation(pos, Quaternion.LookRotation(velocity) * _templateTilt);
             shot.Transform.gameObject.SetActive(true);
             _active.Add(shot);
-            ShotsFired++;
         }
 
         void MoveShots(float dt)
@@ -146,10 +142,12 @@ namespace BounceStorm.Gameplay
 
         // A shot is finished once it has flown off the screen, or so far
         // away that the fog has swallowed it (the top of a tall phone shows sky).
-        static bool IsGone(Camera cam, Vector3 pos)
+        // While she's down (not firing) the screen edge doesn't count, so her last volley
+        // flies on into the horizon in the death replay.
+        bool IsGone(Camera cam, Vector3 pos)
         {
             if (pos.z > Playfield.ShotMaxZ) return true;
-            if (cam == null) return false;
+            if (cam == null || !Firing) return false;
             Vector3 vp = cam.WorldToViewportPoint(pos);
             return vp.y > 1.02f || vp.x < -0.05f || vp.x > 1.05f || vp.z <= 0f;
         }

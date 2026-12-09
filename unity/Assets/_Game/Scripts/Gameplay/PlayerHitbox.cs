@@ -6,8 +6,7 @@ namespace BounceStorm.Gameplay
     // The player's tiny hitbox: only bullets that reach this dot hurt her, so
     // her body can brush past bullets (that's a graze, worth points later).
     // Browser values: hitbox 2.5 px (Easy 3 px) + bullet 3.5 px, graze 20 px.
-    // After a hit she blinks and can't be hit for 3 s; lives and game over
-    // come with their own TODO item.
+    // A hit clears every enemy bullet; GameSession takes the life and runs the death.
     public class PlayerHitbox : MonoBehaviour
     {
         public static PlayerHitbox Instance { get; private set; }
@@ -34,7 +33,6 @@ namespace BounceStorm.Gameplay
 
         public float Invulnerable { get; private set; }
         public bool CanBeHit => Invulnerable <= 0f && isActiveAndEnabled;
-        public int Hits { get; private set; }
 
         public event Action Hit;
 
@@ -58,16 +56,18 @@ namespace BounceStorm.Gameplay
             if (!blink) SetVisible(true);
         }
 
-        void OnDisable()
+        // Instance stays set while she's down, so enemies keep aiming at her (browser);
+        // CanBeHit is false while this is disabled.
+        void OnDisable() => SetVisible(true);
+
+        void OnDestroy()
         {
             if (Instance == this) Instance = null;
-            SetVisible(true);
         }
 
         public void TakeHit()
         {
             if (!CanBeHit) return;
-            Hits++;
             Invulnerable = HitInvulnerability;
             _blink = true;
             EnemyBullets.Instance?.ClearAll();

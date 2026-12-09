@@ -93,7 +93,7 @@ namespace BounceStorm.Gameplay
             if (ChainFramesLeft <= 0f) Chain = 0;
         }
 
-        // Fresh run (game over / restart arrives with the next item).
+        // Score back to 0 (an Easy continue).
         public void ResetRun()
         {
             Score = 0; Chain = 0; ChainFramesLeft = 0f; Gauge = 0f; Grazes = 0;

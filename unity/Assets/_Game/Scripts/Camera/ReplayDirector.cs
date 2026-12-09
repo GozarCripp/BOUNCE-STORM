@@ -68,6 +68,8 @@ namespace BounceStorm.CameraRig
 
         void OnBomb()
         {
+            // A bomb that kills the boss announces itself after her defeat: keep her replay.
+            if (Active) return;
             // Browser focus: 20 px ahead of her.
             Play(Kind.Bomb, Session.Player.transform, new Vector3(0f, 0f, 2f), BombSpeed, false, null);
         }
@@ -116,7 +118,6 @@ namespace BounceStorm.CameraRig
             do
             {
                 s = (Shot)_rng.Next(5);
-                if (boss && s == Shot.SidePan) continue;
             } while (s == _last || (boss && s == Shot.SidePan));
             _last = s;
             return s;
@@ -182,9 +183,10 @@ namespace BounceStorm.CameraRig
                     look = f + new Vector3(0f, _boss ? 6f : 4.5f, (_boss ? 3f : 1f));
                     break;
 
-                case Shot.Orbit:    // swings 130 degrees around her from behind
+                case Shot.Orbit:    // swings 130 degrees around her (the boss: 180, a full showcase)
                 {
-                    float a = Mathf.Lerp(-65f, 65f, s) * _side * Mathf.Deg2Rad;
+                    float sweep = _boss ? 90f : 65f;
+                    float a = Mathf.Lerp(-sweep, sweep, s) * _side * Mathf.Deg2Rad;
                     float rad = 16f * r;
                     pos = f + new Vector3(Mathf.Sin(a) * rad, 6f * h, -Mathf.Cos(a) * rad);
                     look = target;

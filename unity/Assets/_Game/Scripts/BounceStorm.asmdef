@@ -1,0 +1,11 @@
+{
+    "name": "BounceStorm",
+    "rootNamespace": "BounceStorm",
+    "references": [
+        "Unity.Cinemachine",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "autoReferenced": true
+}

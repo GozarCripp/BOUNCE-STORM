@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace BounceStorm.Gameplay
 {
-    // Anything the player's shots can hit: enemies now, the boss later.
+    // Anything the player's shots can hit: enemies and the boss.
     // A shot hits when it comes within Radius + ShotRadius on the playfield
     // plane (browser: enemy radius + 6 px). Each hit flashes the target white.
     public class ShotTarget : MonoBehaviour

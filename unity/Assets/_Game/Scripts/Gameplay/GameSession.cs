@@ -76,7 +76,6 @@ namespace BounceStorm.Gameplay
         public bool OfferingContinue { get; private set; }
         public float ContinueSecondsLeft { get; private set; }
         public bool CanContinue => OfferingContinue && _stateTime >= ContinueDelaySeconds;
-        public int Continues { get; private set; }
         public bool NextRunEasy { get; private set; }   // the mode the next run will use
 
         public event Action BombUsed;
@@ -218,7 +217,7 @@ namespace BounceStorm.Gameplay
         void SetPlayerActive(bool on, bool keepVisuals = false)
         {
             if (Player != null) Player.enabled = on;
-            if (Shooter != null) Shooter.enabled = on;
+            if (Shooter != null) Shooter.Firing = on;   // shots in flight keep going (death replay)
             if (Hitbox != null) Hitbox.enabled = on;   // no hits or grazes while she's down (browser)
             if (PlayerVisuals != null && !keepVisuals)
                 foreach (var g in PlayerVisuals) if (g != null) g.SetActive(on);
@@ -257,7 +256,6 @@ namespace BounceStorm.Gameplay
         public void Continue()
         {
             if (Current != State.GameOver || !OfferingContinue) return;
-            Continues++;
             OfferingContinue = false;
             NewHighScore = false;
             if (Score != null) Score.ResetRun();
@@ -295,6 +293,18 @@ namespace BounceStorm.Gameplay
 
         public static long LoadHighScore(bool easy) =>
             long.TryParse(PlayerPrefs.GetString(HighScoreKeyFor(easy), "0"), out long v) ? v : 0;
+
+        // Phones: the run may never reach game over (swiped away, a call). Keep a record score.
+        void OnApplicationPause(bool paused) { if (paused) SaveIfRecord(); }
+        void OnApplicationQuit() => SaveIfRecord();
+
+        void SaveIfRecord()
+        {
+            long score = Score != null ? Score.Score : 0;
+            if (score <= LoadHighScore(Easy)) return;
+            HighScore = score;
+            SaveHighScore(Easy, score);
+        }
 
         static void SaveHighScore(bool easy, long v)
         {

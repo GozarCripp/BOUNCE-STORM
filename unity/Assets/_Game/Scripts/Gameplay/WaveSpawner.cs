@@ -17,8 +17,6 @@ namespace BounceStorm.Gameplay
         public bool Spawning = true;
         public float FirstWaveFrames = 60f;
 
-        public int WavesSpawned { get; private set; }
-        public int ActiveEnemies => _active.Count;
         public IReadOnlyList<Enemy> Active => _active;
 
         readonly List<Enemy> _active = new List<Enemy>();
@@ -57,7 +55,6 @@ namespace BounceStorm.Gameplay
                 Spawn(EnemyType.Flamingo, x0, -40f);
             else
                 Spawn(EnemyType.BeachBallTurret, 70f + Random.value * (W - 140f), -40f);
-            WavesSpawned++;
         }
 
         public Enemy Spawn(EnemyType type, float x, float y, float amp = 0f)

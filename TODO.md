@@ -36,7 +36,8 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Islands, palms and floating props (placeholders)
 - [x] Bloom/tonemapping post-processing (URP Volume)
 - [x] Slow-motion replay camera: slower, panning, dramatic (Cinemachine)
-- [ ] Ponytail audit (`/ponytail-audit`) of the gameplay and look code: report ranked findings to David, then add the ones he picks as fix items
+- [x] Ponytail audit (`/ponytail-audit`) of the gameplay and look code: report ranked findings to David, then add the ones he picks as fix items
+- [x] Audit fixes (David picked all 8): bomb-kill keeps the boss replay; her shots keep flying to the horizon in the death replay; enemies keep aiming at her while she's down; high score saved when the app is paused or closed; test framework + play-mode tests for the run flow; drop unread counters, stale comments, duplicate shot check
 
 ## Phase 3 — Mobile
 - [ ] Portrait safe-area layout, on-screen bomb and pause buttons
