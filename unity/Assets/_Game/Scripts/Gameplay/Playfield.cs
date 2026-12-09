@@ -20,8 +20,43 @@ namespace BounceStorm.Gameplay
         // the fog has fully hidden them (browser fog ends 330 units from the camera).
         public const float ShotMaxZ = 260f;
 
+        public const float GameWidth = 480f, GameHeight = 720f;   // browser game pixels
+        public const float TopZ = 36f;                             // browser y = 0
+
         public static Vector3 FromBrowser(float x, float y, float height = 0f) =>
-            new Vector3(x * UnitsPerGamePixel - Width * 0.5f, height, 36f - y * UnitsPerGamePixel);
+            new Vector3(x * UnitsPerGamePixel - Width * 0.5f, height, TopZ - y * UnitsPerGamePixel);
+
+        // Like FromBrowser, but stretches the space above the playfield (negative y)
+        // so it reaches past the top of the screen. A 9:16 screen shows far more above
+        // the browser's playfield; without this, enemies spawned there would pop into
+        // view mid-screen. Browser y = -30 (where waves start) lands just off the top
+        // edge, so enemies swoop in and reach the playfield on the browser's timing.
+        public static Vector3 EnemyToWorld(float x, float y, float height)
+        {
+            Vector3 p = FromBrowser(x, y, height);
+            if (y < 0f)
+                p.z = TopZ + (-y * UnitsPerGamePixel) * EntryStretch(height);
+            return p;
+        }
+
+        // How much the area above the playfield is stretched, from the camera's view.
+        static float _stretch = -1f;
+        static int _stretchFrame = -1;
+        static float EntryStretch(float height)
+        {
+            if (_stretchFrame == Time.frameCount && _stretch > 0f) return _stretch;
+            _stretchFrame = Time.frameCount;
+            _stretch = 1f;
+            var cam = Camera.main;
+            if (cam == null) return _stretch;
+            Ray top = cam.ViewportPointToRay(new Vector3(0.5f, 1f, 0f));
+            float visibleTopZ = ShotMaxZ;
+            if (top.direction.y < -1e-4f)
+                visibleTopZ = Mathf.Min(ShotMaxZ, (top.origin + top.direction * ((height - top.origin.y) / top.direction.y)).z);
+            const float margin = 4f;   // fully off screen, enemy size included
+            _stretch = Mathf.Max(1f, (visibleTopZ + margin - TopZ) / (30f * UnitsPerGamePixel));
+            return _stretch;
+        }
 
         // Browser speeds are game pixels per 60 fps frame; this gives world units per second.
         public static float Speed(float gamePixelsPerFrame) => gamePixelsPerFrame * UnitsPerGamePixel * FrameRate;
