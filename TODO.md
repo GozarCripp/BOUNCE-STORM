@@ -31,7 +31,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [ ] Balance pass on the phone: staying in the middle and wiggling beats the waves too easily (David's play-test). Ideas: waves from the sides and from behind, enemies that sweep the centre, aim that leads her movement, denser fire later in a stage
 
 ## Phase 2 — Port the look
-- [ ] Water shader matching the browser version (top priority, keep it as is)
+- [x] Water shader matching the browser version (top priority, keep it as is)
 - [ ] Sky + day/sunset/night stage looks
 - [ ] Islands, palms and floating props (placeholders)
 - [ ] Bloom/tonemapping post-processing (URP Volume)

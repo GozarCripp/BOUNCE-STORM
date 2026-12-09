@@ -13,6 +13,7 @@ namespace BounceStorm.Art
         public StageLookId Look = StageLookId.Day;
         public Light Sun;
         public Material SkyMaterial;
+        public Material WaterMaterial;
         [Tooltip("Fog fades in between these distances, like the browser version (150 to 330).")]
         public Vector2 FogRange = new Vector2(150f, 330f);
 
@@ -69,6 +70,18 @@ namespace BounceStorm.Art
                 SkyMaterial.SetColor(SunColor, look.Sun);
                 SkyMaterial.SetVector(SunDirection, look.SkySunDirection.normalized);
                 RenderSettings.skybox = SkyMaterial;
+            }
+
+            if (WaterMaterial != null)
+            {
+                WaterMaterial.SetColor("_Deep", look.WaterDeep);
+                WaterMaterial.SetColor("_Shallow", look.WaterShallow);
+                WaterMaterial.SetColor("_SkyTop", look.SkyTop);
+                WaterMaterial.SetColor("_Horizon", look.Horizon);
+                WaterMaterial.SetColor("_SunColor", look.Sun * look.SkySunIntensity);
+                WaterMaterial.SetVector("_SunDir", look.SkySunDirection.normalized);
+                WaterMaterial.SetVector("_KeyDir", -look.SunDirection.normalized);   // towards the key light
+                WaterMaterial.SetVector("_FogRange", FogRange);
             }
 
             if (Sun != null)
