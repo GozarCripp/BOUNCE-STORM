@@ -21,7 +21,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 ## Phase 1 — Port core gameplay (placeholder shapes)
 - [x] Drag-anywhere movement + auto-fire (keyboard in editor)
 - [x] Player shots: spread shot and focus shot
-- [ ] Enemy bullets, hit detection, bullet pooling
+- [x] Enemy bullets, hit detection, bullet pooling
 - [ ] Enemy waves: saucer, flamingo, beach-ball turret
 - [ ] Boss with 3 phases, its patterns and taunt bubbles
 - [ ] Score, chain multiplier, graze bonus, bomb gauge

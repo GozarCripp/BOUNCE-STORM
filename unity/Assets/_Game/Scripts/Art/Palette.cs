@@ -27,6 +27,8 @@ namespace BounceStorm.Art
         // Toon system
         public static readonly Color Outline = Hex("#1B1036");      // darkest value, never black
         public static readonly Color ShadowTint = Hex("#6E7FB8");   // cool shadow multiplier
+        public static readonly Color HitFlash = Hex("#FFFFFF");     // enemy hit flash, bullet cores
+        public static readonly Color HitboxRim = Hex("#FF3D3D");    // red ring around the hitbox dot
 
         public struct StageLook
         {

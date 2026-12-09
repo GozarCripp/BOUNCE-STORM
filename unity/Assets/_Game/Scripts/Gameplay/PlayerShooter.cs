@@ -115,12 +115,27 @@ namespace BounceStorm.Gameplay
             {
                 PlayerShot s = _active[i];
                 s.Transform.position += s.Velocity * dt;
-                if (IsGone(cam, s.Transform.position))
+                if (IsGone(cam, s.Transform.position) || HitTarget(s))
                     Recycle(i);
             }
         }
 
-        // Called by hit detection when a shot hits something.
+        // A shot stops at the first target it touches and deals its damage.
+        static bool HitTarget(PlayerShot s)
+        {
+            var targets = ShotTarget.All;
+            Vector3 pos = s.Transform.position;
+            for (int j = targets.Count - 1; j >= 0; j--)
+            {
+                var t = targets[j];
+                if (t.Health <= 0f || !t.Contains(pos)) continue;
+                t.TakeDamage(s.Damage);   // may destroy the target; stop looking now
+                return true;
+            }
+            return false;
+        }
+
+        // Returns a shot to the pool.
         public void Recycle(int index)
         {
             PlayerShot s = _active[index];
