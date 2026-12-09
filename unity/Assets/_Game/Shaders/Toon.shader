@@ -17,6 +17,7 @@ Shader "BounceStorm/Toon"
         _RimStrength ("Rim Strength", Range(0, 1)) = 0.15
         _OutlineColor ("Outline Color", Color) = (0.11, 0.07, 0.2, 1)
         _OutlineWidth ("Outline Width (px at 720p)", Range(0, 8)) = 2
+        [Toggle(_VERTEXCOLOR)] _VertexColor ("Multiply By Vertex Colour", Float) = 0
     }
 
     SubShader
@@ -58,6 +59,7 @@ Shader "BounceStorm/Toon"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _VERTEXCOLOR
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -66,6 +68,7 @@ Shader "BounceStorm/Toon"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                float4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -76,6 +79,7 @@ Shader "BounceStorm/Toon"
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 float fogFactor : TEXCOORD3;
+                float4 color : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -90,6 +94,7 @@ Shader "BounceStorm/Toon"
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 o.fogFactor = ComputeFogFactor(pos.positionCS.z);
+                o.color = input.color;
                 return o;
             }
 
@@ -109,6 +114,9 @@ Shader "BounceStorm/Toon"
                 float3 n = normalize(i.normalWS);
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
+            #if defined(_VERTEXCOLOR)
+                albedo.rgb *= i.color.rgb;
+            #endif
 
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);

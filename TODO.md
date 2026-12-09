@@ -33,7 +33,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 ## Phase 2 — Port the look
 - [x] Water shader matching the browser version (top priority, keep it as is)
 - [x] Sky + day/sunset/night stage looks
-- [ ] Islands, palms and floating props (placeholders)
+- [x] Islands, palms and floating props (placeholders)
 - [ ] Bloom/tonemapping post-processing (URP Volume)
 - [ ] Slow-motion replay camera: slower, panning, dramatic (Cinemachine)
 
