@@ -6,7 +6,7 @@ namespace BounceStorm.Gameplay
     //   BulletSpeed (BS) = (Easy 0.72 : 1) * (1 + 0.07 * min(stage-1, 6))
     //   FireRate    (D)  = (Easy 0.65 : 1) * (1 + 0.06 * min(stage-1, 6))
     //   WaveInterval     = (Easy 130 : 95) / (1 + 0.05 * (stage-1)) frames
-    // The modes and stage loop arrive with later TODO items; for now it's Arcade, stage 1.
+    // The chosen mode is saved on the device and applies from the next run.
     public struct Difficulty
     {
         public bool Easy;
@@ -26,6 +26,16 @@ namespace BounceStorm.Gameplay
                 FireRate = (easy ? 0.65f : 1f) * (1f + 0.06f * Mathf.Min(s - 1, 6)),
                 WaveIntervalFrames = (easy ? 130f : 95f) / (1f + 0.05f * (s - 1)),
             };
+        }
+
+        public const string ModeKey = "BounceStorm.Mode";   // "easy" or "arcade"
+
+        public static bool LoadEasy() => UnityEngine.PlayerPrefs.GetString(ModeKey, "arcade") == "easy";
+
+        public static void SaveMode(bool easy)
+        {
+            UnityEngine.PlayerPrefs.SetString(ModeKey, easy ? "easy" : "arcade");
+            UnityEngine.PlayerPrefs.Save();
         }
 
         public static void Set(bool easy, int stage)

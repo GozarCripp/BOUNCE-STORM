@@ -6,8 +6,10 @@ namespace BounceStorm.UI
 {
     // Run HUD from the browser version:
     //   hearts for lives at the bottom left, bomb icons at the bottom right,
-    //   "HI 00000000" at the top right, and the game-over overlay
-    //   (dark screen, GAME OVER, the score, a blinking retry prompt after 1 s).
+    //   "HI 00000000" at the top right (with an EASY tag in Easy mode), and the
+    //   game-over overlay (dark screen, GAME OVER, the score, a blinking retry prompt
+    //   after 1 s, and a button that switches the mode for the next run).
+    //   In Easy, game over first counts down a CONTINUE? offer.
     // Icons are pre-built children that get shown or hidden; nothing is created at runtime.
     public class RunHud : MonoBehaviour
     {
@@ -23,6 +25,11 @@ namespace BounceStorm.UI
         public TMP_Text GameOverScoreText;
         public TMP_Text RetryText;
         public GameObject NewHighScoreText;
+        public GameObject ContinueRoot;
+        public TMP_Text ContinueCountText;
+        public UnityEngine.UI.Button ModeButton;
+        public TMP_Text ModeButtonText;
+        public GameObject ModeTag;               // "EASY" under the high score
 
         [Header("Feedback")]
         public float IconPopScale = 1.4f;
@@ -33,9 +40,13 @@ namespace BounceStorm.UI
         float _lifePop, _bombPop;
         readonly System.Text.StringBuilder _sb = new System.Text.StringBuilder(32);
 
+        int _shownCount = -1;
+        int _shownMode = -1;
+
         void Awake()
         {
             if (GameOverRoot != null) GameOverRoot.SetActive(false);
+            if (ModeButton != null) ModeButton.onClick.AddListener(() => { if (Session != null) Session.ToggleNextMode(); });
         }
 
         void LateUpdate()
@@ -64,6 +75,8 @@ namespace BounceStorm.UI
                 HighScoreText.SetText(_sb);
             }
 
+            if (ModeTag != null && ModeTag.activeSelf != Session.Easy) ModeTag.SetActive(Session.Easy);
+
             bool over = Session.Current == GameSession.State.GameOver;
             if (GameOverRoot != null && GameOverRoot.activeSelf != over)
             {
@@ -78,11 +91,38 @@ namespace BounceStorm.UI
                     if (NewHighScoreText != null) NewHighScoreText.SetActive(Session.NewHighScore);
                 }
             }
-            if (over && RetryText != null)
+            if (!over) return;
+
+            bool offering = Session.OfferingContinue;
+            if (ContinueRoot != null && ContinueRoot.activeSelf != offering) ContinueRoot.SetActive(offering);
+            if (offering && ContinueCountText != null)
+            {
+                int n = Mathf.Max(0, Mathf.CeilToInt(Session.ContinueSecondsLeft) - 1);   // counts 9..0
+                if (n != _shownCount)
+                {
+                    _shownCount = n;
+                    _sb.Clear().Append("CONTINUE? ").Append(n);
+                    ContinueCountText.SetText(_sb);
+                }
+            }
+
+            if (RetryText != null)
             {
                 // Browser: shown after 60 frames, on for 40 of every 60.
                 bool on = Session.CanRetry && Mathf.Repeat(Time.unscaledTime, 1f) < 40f / 60f;
                 if (RetryText.gameObject.activeSelf != on) RetryText.gameObject.SetActive(on);
+            }
+
+            if (ModeButton != null)
+            {
+                bool show = !offering;
+                if (ModeButton.gameObject.activeSelf != show) ModeButton.gameObject.SetActive(show);
+                int mode = Session.NextRunEasy ? 1 : 0;
+                if (show && ModeButtonText != null && mode != _shownMode)
+                {
+                    _shownMode = mode;
+                    ModeButtonText.SetText(Session.NextRunEasy ? "< MODE: EASY >" : "< MODE: ARCADE >");
+                }
             }
         }
 

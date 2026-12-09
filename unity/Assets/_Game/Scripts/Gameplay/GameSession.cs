@@ -20,6 +20,14 @@ namespace BounceStorm.Gameplay
     //   Game over: the world freezes under a dark overlay; after 60 frames a tap,
     //             Z, Space or Enter starts a new run. A better score is saved.
     //
+    //   Modes (GAME_DESIGN.md: clearly separate; Easy = bigger hitbox, continues):
+    //     Easy has the browser's Easy numbers plus a 3 px hitbox (Arcade 2.5 px) and
+    //     unlimited continues: on game over a 10 s CONTINUE? countdown; continuing
+    //     resumes where she fell with full lives, and the score starts again from 0
+    //     (the run's score is saved first). Each mode keeps its own high score.
+    //     The mode is switched on the game-over screen (keys 1/2 in the editor),
+    //     saved, and applies from the next run.
+    //
     // This is the run-state owner. The title and pause screens extend State later.
     public class GameSession : MonoBehaviour
     {
@@ -53,13 +61,23 @@ namespace BounceStorm.Gameplay
         public float RespawnSafeFrames = 180f;
         public float RetryDelayFrames = 60f;
         public Vector2 RespawnBrowserPos = new Vector2(240f, 620f);   // W/2, H-100
+        public float HitRadiusArcade = 0.25f;   // browser 2.5 px
+        public float HitRadiusEasy = 0.3f;      // browser 3 px
+        public float ContinueSeconds = 10f;
+        public float ContinueDelaySeconds = 1f; // so a tap meant for the game doesn't continue by accident
 
         public State Current { get; private set; } = State.Playing;
         public int Lives { get; private set; }
         public int Bombs { get; private set; }
         public long HighScore { get; private set; }
         public bool NewHighScore { get; private set; }
-        public bool CanRetry => Current == State.GameOver && _stateTime >= RetryDelayFrames / Playfield.FrameRate;
+        public bool CanRetry => Current == State.GameOver && !OfferingContinue && _stateTime >= RetryDelayFrames / Playfield.FrameRate;
+        public bool Easy => Difficulty.Current.Easy;
+        public bool OfferingContinue { get; private set; }
+        public float ContinueSecondsLeft { get; private set; }
+        public bool CanContinue => OfferingContinue && _stateTime >= ContinueDelaySeconds;
+        public int Continues { get; private set; }
+        public bool NextRunEasy { get; private set; }   // the mode the next run will use
 
         public event Action BombUsed;
         public event Action LifeLost;
@@ -68,6 +86,13 @@ namespace BounceStorm.Gameplay
 
         float _stateTime;         // seconds in the current state (unscaled; the world freezes at game over)
         float _bombLock;          // frames
+
+        void Awake()
+        {
+            // The saved mode applies at the start of each run (scene load).
+            Difficulty.Set(Difficulty.LoadEasy(), Difficulty.Current.Stage);
+            NextRunEasy = Difficulty.Current.Easy;
+        }
 
         void OnEnable()
         {
@@ -89,7 +114,13 @@ namespace BounceStorm.Gameplay
             bool easy = Difficulty.Current.Easy;
             Lives = easy ? StartLivesEasy : StartLives;
             Bombs = easy ? StartBombsEasy : StartBombs;
-            HighScore = LoadHighScore();
+            HighScore = LoadHighScore(easy);
+            if (Hitbox != null)
+            {
+                Hitbox.HitRadius = easy ? HitRadiusEasy : HitRadiusArcade;
+                Hitbox.DotScale *= Hitbox.HitRadius / HitRadiusArcade;          // the marker shows the real size
+                Hitbox.DotFocusScale *= Hitbox.HitRadius / HitRadiusArcade;
+            }
         }
 
         void Update()
@@ -113,7 +144,16 @@ namespace BounceStorm.Gameplay
                     break;
 
                 case State.GameOver:
-                    if (CanRetry && RetryPressed()) Retry();
+                    var k = Keyboard.current;
+                    if (k != null && k.digit1Key.wasPressedThisFrame) SetNextMode(true);
+                    if (k != null && k.digit2Key.wasPressedThisFrame) SetNextMode(false);
+                    if (OfferingContinue)
+                    {
+                        ContinueSecondsLeft -= Time.unscaledDeltaTime;
+                        if (CanContinue && RetryPressed()) Continue();
+                        else if (ContinueSecondsLeft <= 0f) { OfferingContinue = false; _stateTime = 0f; }
+                    }
+                    else if (CanRetry && RetryPressed()) Retry();
                     break;
             }
         }
@@ -178,9 +218,11 @@ namespace BounceStorm.Gameplay
             {
                 HighScore = score;
                 NewHighScore = true;
-                SaveHighScore(score);
+                SaveHighScore(Easy, score);
             }
             Enter(State.GameOver);
+            OfferingContinue = Easy;
+            ContinueSecondsLeft = ContinueSeconds;
             Time.timeScale = 0f;   // the browser stops the world behind the overlay
             GameOver?.Invoke();
         }
@@ -191,14 +233,39 @@ namespace BounceStorm.Gameplay
             if (kb != null && (kb.zKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
                 return true;
             var pointer = Pointer.current;
-            return pointer != null && pointer.press.wasPressedThisFrame;
+            if (pointer == null || !pointer.press.wasPressedThisFrame) return false;
+            // A tap on a button (the mode switch) isn't a retry.
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            return es == null || !es.IsPointerOverGameObject(pointer.deviceId);
         }
 
-        // A fresh run: same mode, stage 1, everything reset by reloading the stage.
+        // Easy only: carry on from here with full lives; the score starts again from 0.
+        public void Continue()
+        {
+            if (Current != State.GameOver || !OfferingContinue) return;
+            Continues++;
+            OfferingContinue = false;
+            NewHighScore = false;
+            if (Score != null) Score.ResetRun();
+            Lives = StartLivesEasy;
+            Time.timeScale = 1f;
+            Respawn();
+        }
+
+        // Chooses the mode for the next run (saved on the device).
+        public void SetNextMode(bool easy)
+        {
+            NextRunEasy = easy;
+            Difficulty.SaveMode(easy);
+        }
+
+        public void ToggleNextMode() => SetNextMode(!NextRunEasy);
+
+        // A fresh run: the chosen mode, stage 1, everything reset by reloading the stage.
         public void Retry()
         {
             Time.timeScale = 1f;
-            Difficulty.Set(Difficulty.Current.Easy, 1);
+            Difficulty.Set(NextRunEasy, 1);
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
@@ -209,12 +276,15 @@ namespace BounceStorm.Gameplay
         }
 
         // ---- high score (local) -----------------------------------------------------
-        public static long LoadHighScore() =>
-            long.TryParse(PlayerPrefs.GetString(HighScoreKey, "0"), out long v) ? v : 0;
+        // Separate high scores per mode (Arcade keeps the original key).
+        public static string HighScoreKeyFor(bool easy) => easy ? HighScoreKey + ".Easy" : HighScoreKey;
 
-        static void SaveHighScore(long v)
+        public static long LoadHighScore(bool easy) =>
+            long.TryParse(PlayerPrefs.GetString(HighScoreKeyFor(easy), "0"), out long v) ? v : 0;
+
+        static void SaveHighScore(bool easy, long v)
         {
-            PlayerPrefs.SetString(HighScoreKey, v.ToString());   // a long doesn't fit PlayerPrefs' int
+            PlayerPrefs.SetString(HighScoreKeyFor(easy), v.ToString());   // a long doesn't fit PlayerPrefs' int
             PlayerPrefs.Save();
         }
     }
