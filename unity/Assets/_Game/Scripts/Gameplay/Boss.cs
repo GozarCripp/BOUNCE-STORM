@@ -58,6 +58,8 @@ namespace BounceStorm.Gameplay
         public bool Dead { get; private set; }
         public string TauntText { get; private set; } = "";
         public float TauntFrames { get; private set; }  // > 0 while the bubble should show
+        // Where the taunt bubble sits: 50 px above her centre, at head height (browser: pr(x, y-50, 9)).
+        public Vector3 TauntAnchor => Playfield.EnemyToWorld(_x, _y - 50f, 9f);
         public float HealthFraction => Target.MaxHealth > 0f ? Mathf.Max(0f, Target.Health / Target.MaxHealth) : 0f;
 
         // Browser state

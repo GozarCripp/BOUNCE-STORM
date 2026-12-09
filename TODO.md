@@ -24,7 +24,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Enemy bullets, hit detection, bullet pooling
 - [x] Enemy waves: saucer, flamingo, beach-ball turret
 - [x] Boss fight: arrival after the waves, 3 phases and their patterns, defeat, stage clear (placeholder model)
-- [ ] Boss health bar, name and taunt bubbles (HUD)
+- [x] Boss health bar, name and taunt bubbles (HUD)
 - [ ] Score, chain multiplier, graze bonus, bomb gauge
 - [ ] Bomb, lives, game over, local high score save
 - [ ] Easy and Arcade modes (Easy = bigger hitbox, continues)
