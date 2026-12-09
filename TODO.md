@@ -23,10 +23,12 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Player shots: spread shot and focus shot
 - [x] Enemy bullets, hit detection, bullet pooling
 - [x] Enemy waves: saucer, flamingo, beach-ball turret
-- [ ] Boss with 3 phases, its patterns and taunt bubbles
+- [x] Boss fight: arrival after the waves, 3 phases and their patterns, defeat, stage clear (placeholder model)
+- [ ] Boss health bar, name and taunt bubbles (HUD)
 - [ ] Score, chain multiplier, graze bonus, bomb gauge
 - [ ] Bomb, lives, game over, local high score save
 - [ ] Easy and Arcade modes (Easy = bigger hitbox, continues)
+- [ ] Balance pass on the phone: staying in the middle and wiggling beats the waves too easily (David's play-test). Ideas: waves from the sides and from behind, enemies that sweep the centre, aim that leads her movement, denser fire later in a stage
 
 ## Phase 2 — Port the look
 - [ ] Water shader matching the browser version (top priority, keep it as is)

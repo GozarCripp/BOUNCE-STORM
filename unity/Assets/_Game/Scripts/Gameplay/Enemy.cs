@@ -97,8 +97,8 @@ namespace BounceStorm.Gameplay
                     {
                         _f -= 7f / d.FireRate;
                         _a += 0.33f;
-                        Spin(_a, 2.4f, 2);
-                        Spin(_a + Mathf.PI, 2.4f, 2);
+                        Spin(-_a, 2.4f, 2);              // browser angles point down the screen; Unity's Z points up
+                        Spin(-_a - Mathf.PI, 2.4f, 2);
                     }
                     break;
             }

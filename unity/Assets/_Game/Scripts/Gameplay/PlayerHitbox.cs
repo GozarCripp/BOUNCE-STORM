@@ -43,6 +43,18 @@ namespace BounceStorm.Gameplay
             Instance = this;
             if (Player == null) Player = GetComponent<PlayerController>();
             Invulnerable = StartInvulnerability;
+            _blink = true;
+        }
+
+        bool _blink;
+
+        // Safe time with no blinking (browser: 500 frames after a boss kill).
+        public void Protect(float seconds)
+        {
+            if (seconds <= Invulnerable) return;
+            Invulnerable = seconds;
+            _blink = false;
+            SetVisible(true);
         }
 
         void OnDisable()
@@ -56,6 +68,7 @@ namespace BounceStorm.Gameplay
             if (!CanBeHit) return;
             Hits++;
             Invulnerable = HitInvulnerability;
+            _blink = true;
             EnemyBullets.Instance?.ClearAll();
             Hit?.Invoke();
         }
@@ -65,7 +78,7 @@ namespace BounceStorm.Gameplay
             if (Invulnerable > 0f)
             {
                 Invulnerable = Mathf.Max(0f, Invulnerable - Time.deltaTime);
-                SetVisible(Invulnerable <= 0f || Mathf.FloorToInt(Invulnerable / BlinkInterval) % 2 == 0);
+                SetVisible(!_blink || Invulnerable <= 0f || Mathf.FloorToInt(Invulnerable / BlinkInterval) % 2 == 0);
             }
 
             if (Dot != null)

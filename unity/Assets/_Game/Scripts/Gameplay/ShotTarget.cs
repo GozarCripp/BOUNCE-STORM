@@ -16,6 +16,12 @@ namespace BounceStorm.Gameplay
 
         [Tooltip("Hit radius in world units (browser: saucer 15 px = 1.5, flamingo 2.6, turret 2.4).")]
         public float Radius = 1.5f;
+        [Tooltip("If set, a box (half width X, half depth Z) instead of a circle. Browser boss: 55 x 85 px.")]
+        public Vector2 BoxHalfExtents;
+        [Tooltip("Shifts the hit area up (+) or down (-) the screen from the transform.")]
+        public float CentreOffsetZ;
+        [Tooltip("Off: shots fly straight through (boss while arriving).")]
+        public bool Hittable = true;
         public float MaxHealth = 3f;
         public float Health { get; private set; }
 
@@ -44,8 +50,11 @@ namespace BounceStorm.Gameplay
 
         public bool Contains(Vector3 shotPos)
         {
+            if (!Hittable) return false;
             Vector3 p = transform.position;
-            float dx = shotPos.x - p.x, dz = shotPos.z - p.z;
+            float dx = shotPos.x - p.x, dz = shotPos.z - (p.z + CentreOffsetZ);
+            if (BoxHalfExtents != Vector2.zero)
+                return Mathf.Abs(dx) < BoxHalfExtents.x && Mathf.Abs(dz) < BoxHalfExtents.y;
             float r = Radius + ShotRadius;
             return dx * dx + dz * dz < r * r;
         }

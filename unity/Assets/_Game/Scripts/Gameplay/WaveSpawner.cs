@@ -9,8 +9,7 @@ namespace BounceStorm.Gameplay
     //   30%  a zig-zag column of 5 saucers that sway a little
     //   20%  one flamingo
     //   10%  one beach-ball turret
-    // Enemies are pooled per type. The boss timer (stage time > 1,700 frames)
-    // arrives with the boss item.
+    // Enemies are pooled per type. StageDirector pauses spawning for the boss.
     public class WaveSpawner : MonoBehaviour
     {
         [Tooltip("Enemy prefabs, indexed by EnemyType: Saucer, Flamingo, Beach-ball turret.")]
