@@ -36,11 +36,13 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Islands, palms and floating props (placeholders)
 - [x] Bloom/tonemapping post-processing (URP Volume)
 - [ ] Slow-motion replay camera: slower, panning, dramatic (Cinemachine)
+- [ ] Ponytail audit (`/ponytail-audit`) of the gameplay and look code: report ranked findings to David, then add the ones he picks as fix items
 
 ## Phase 3 — Mobile
 - [ ] Portrait safe-area layout, on-screen bomb and pause buttons
 - [ ] First Android build on David's phone
 - [ ] Hold 60 fps on the phone (profile, optimize)
+- [ ] Ponytail audit focused on mobile: per-frame allocations, shader and post-processing cost (keep bloom on mobile?), slow paths; David picks the fixes
 
 ## Phase 4 — Art (Blender, toon-shaded, cute anime)
 - [ ] Art bible: palette, proportions, toon shading rules
@@ -83,4 +85,5 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [ ] Age-rating questionnaires (target Teen 12+)
 - [ ] Google Play developer account ($25) + internal test track
 - [ ] Apple developer account ($99/yr) + iOS build via Mac or Unity cloud build
+- [ ] Ponytail audit before release: bugs and risks (save data, purchases if any, pause/focus loss mid-run, edge cases); fix what David picks
 - [ ] Submit to both stores
