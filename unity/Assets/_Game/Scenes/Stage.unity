@@ -2393,6 +2393,7 @@ MonoBehaviour:
   Sun: {fileID: 1029190408}
   SkyMaterial: {fileID: 2100000, guid: 5ad010571e80fd64aadb4a6a61cdff04, type: 2}
   WaterMaterial: {fileID: 2100000, guid: 29c7ebeba174fb446ae30c343155b6ca, type: 2}
+  Director: {fileID: 151050515}
   FogRange: {x: 150, y: 330}
 --- !u!4 &833074036
 Transform:

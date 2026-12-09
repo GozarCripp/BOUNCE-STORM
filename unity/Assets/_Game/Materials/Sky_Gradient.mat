@@ -25,13 +25,16 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _CloudOctaves: 5
+    - _Disc: 1
     - _Exponent: 0.6
     - _SunGlow: 0.6
     - _SunSize: 0.9985
     m_Colors:
     - _BottomColor: {r: 0.65882355, g: 0.8627451, b: 1, a: 1}
+    - _CloudColor: {r: 1, g: 1, b: 1, a: 1}
     - _HorizonColor: {r: 0.65882355, g: 0.8627451, b: 1, a: 1}
-    - _SunColor: {r: 1, g: 0.94509804, b: 0.8392157, a: 1}
+    - _SunColor: {r: 1.1, g: 1.0396079, b: 0.9231373, a: 1.1}
     - _SunDirection: {r: -0.19090089, g: 0.22908106, b: 0.95450443, a: 0}
     - _TopColor: {r: 0.10980392, g: 0.39215687, b: 0.8156863, a: 1}
   m_BuildTextureStacks: []

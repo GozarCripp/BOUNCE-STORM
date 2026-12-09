@@ -36,6 +36,8 @@ namespace BounceStorm.Art
             public Color SkyTop, Horizon, Sun, WaterDeep, WaterShallow, AmbientSky, AmbientGround;
             public float SunIntensity, AmbientIntensity;
             public float SkySunIntensity;  // browser si: sun glow in the sky and on the water
+            public Color Cloud;            // browser cl
+            public float Exposure;         // browser ex, for the tonemapping pass
             public Vector3 SunDirection;   // direction the light travels (Unity space)
             public Vector3 SkySunDirection; // towards the visible sun disc in the sky
         }
@@ -48,7 +50,7 @@ namespace BounceStorm.Art
             SkyTop = Hex("#1C64D0"), Horizon = Hex("#A8DCFF"), Sun = Hex("#FFF1D6"),
             WaterDeep = Hex("#0A58A0"), WaterShallow = Hex("#36D6C8"),
             AmbientSky = Hex("#CFEEFF"), AmbientGround = Hex("#2A7A8A"),
-            SunIntensity = 1.5f, AmbientIntensity = 0.55f, SkySunIntensity = 1.1f,
+            SunIntensity = 1.5f, AmbientIntensity = 0.55f, SkySunIntensity = 1.1f, Cloud = Hex("#FFFFFF"), Exposure = 0.75f,
             SunDirection = new Vector3(0.35f, -1.2f, -0.7f),
             SkySunDirection = new Vector3(-0.2f, 0.24f, 1f),
         };
@@ -59,7 +61,7 @@ namespace BounceStorm.Art
             SkyTop = Hex("#3A3A8A"), Horizon = Hex("#FFA070"), Sun = Hex("#FF9A50"),
             WaterDeep = Hex("#3A1A68"), WaterShallow = Hex("#40B8B0"),
             AmbientSky = Hex("#FFB090"), AmbientGround = Hex("#40205A"),
-            SunIntensity = 1.7f, AmbientIntensity = 0.5f, SkySunIntensity = 1.6f,
+            SunIntensity = 1.7f, AmbientIntensity = 0.5f, SkySunIntensity = 1.6f, Cloud = Hex("#FFB8A0"), Exposure = 0.85f,
             SunDirection = new Vector3(-0.5f, -0.8f, -1f),
             SkySunDirection = new Vector3(0.15f, 0.06f, 1f),
         };
@@ -70,7 +72,7 @@ namespace BounceStorm.Art
             SkyTop = Hex("#060B2A"), Horizon = Hex("#2B2F6A"), Sun = Hex("#A8C4FF"),
             WaterDeep = Hex("#032448"), WaterShallow = Hex("#1AA79A"),
             AmbientSky = Hex("#5A6AB8"), AmbientGround = Hex("#0A1830"),
-            SunIntensity = 1f, AmbientIntensity = 0.5f, SkySunIntensity = 0.9f,
+            SunIntensity = 1f, AmbientIntensity = 0.5f, SkySunIntensity = 0.9f, Cloud = Hex("#4A4F80"), Exposure = 1.1f,
             SunDirection = new Vector3(0.3f, -1f, -0.5f),
             SkySunDirection = new Vector3(-0.25f, 0.3f, 1f),
         };
