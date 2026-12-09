@@ -77,14 +77,18 @@ namespace BounceStorm.Gameplay
         public float ContinueSecondsLeft { get; private set; }
         public bool CanContinue => OfferingContinue && _stateTime >= ContinueDelaySeconds;
         public bool NextRunEasy { get; private set; }   // the mode the next run will use
+        public bool Paused { get; private set; }
+        public bool CanPause => Current != State.GameOver;
 
         public event Action BombUsed;
         public event Action LifeLost;
         public event Action Respawned;
         public event Action GameOver;
+        public event Action<bool> PauseChanged;
 
         float _stateTime;         // seconds in the current state (unscaled; the world freezes at game over)
         float _bombLock;          // frames
+        float _resumeTimeScale = 1f;
         bool _downShown;
         public BounceStorm.CameraRig.ReplayDirector Replay;
 
@@ -126,6 +130,10 @@ namespace BounceStorm.Gameplay
 
         void Update()
         {
+            var keys = Keyboard.current;
+            if (keys != null && (keys.pKey.wasPressedThisFrame || keys.escapeKey.wasPressedThisFrame)) TogglePause();
+            if (Paused) return;   // the world, the replay and every timer wait
+
             _stateTime += Time.unscaledDeltaTime;
             _bombLock -= Time.deltaTime * Playfield.FrameRate;
 
@@ -164,7 +172,7 @@ namespace BounceStorm.Gameplay
         // ---- bomb -------------------------------------------------------------------
         public bool TryBomb()
         {
-            if (Current != State.Playing || Bombs <= 0 || _bombLock > 0f) return false;
+            if (Current != State.Playing || Paused || Bombs <= 0 || _bombLock > 0f) return false;
             if (Replay != null && Replay.Active) return false;   // browser: no bomb during a replay
             Bombs--;
             _bombLock = BombLockFrames;
@@ -248,8 +256,7 @@ namespace BounceStorm.Gameplay
             var pointer = Pointer.current;
             if (pointer == null || !pointer.press.wasPressedThisFrame) return false;
             // A tap on a button (the mode switch) isn't a retry.
-            var es = UnityEngine.EventSystems.EventSystem.current;
-            return es == null || !es.IsPointerOverGameObject(pointer.deviceId);
+            return !PointerUi.IsOverUi(pointer.position.ReadValue());
         }
 
         // Easy only: carry on from here with full lives; the score starts again from 0.
@@ -294,8 +301,33 @@ namespace BounceStorm.Gameplay
         public static long LoadHighScore(bool easy) =>
             long.TryParse(PlayerPrefs.GetString(HighScoreKeyFor(easy), "0"), out long v) ? v : 0;
 
-        // Phones: the run may never reach game over (swiped away, a call). Keep a record score.
-        void OnApplicationPause(bool paused) { if (paused) SaveIfRecord(); }
+        // ---- pause ------------------------------------------------------------------
+        // Freezes everything, a running replay included (it keeps its slow speed for after).
+        public void SetPaused(bool pause)
+        {
+            if (pause == Paused || (pause && !CanPause)) return;
+            Paused = pause;
+            if (pause) { _resumeTimeScale = Time.timeScale; Time.timeScale = 0f; }
+            else Time.timeScale = _resumeTimeScale;
+            PauseChanged?.Invoke(pause);
+        }
+
+        public void TogglePause() => SetPaused(!Paused);
+
+        // Phones: leaving the app (home, a call) pauses the run, and a record score is kept
+        // in case it never comes back. In the editor, focus changes are ignored.
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused) return;
+            SaveIfRecord();
+            if (!Application.isEditor) SetPaused(true);
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused && !Application.isEditor) SetPaused(true);
+        }
+
         void OnApplicationQuit() => SaveIfRecord();
 
         void SaveIfRecord()

@@ -125,7 +125,7 @@ namespace BounceStorm.CameraRig
 
         void Update()
         {
-            if (!Active) return;
+            if (!Active || (Session != null && Session.Paused)) return;
             _t += Time.unscaledDeltaTime;
             if (_t >= Duration) { Finish(); return; }
             _focus = Vector3.Lerp(_focus, SubjectPoint(), 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime));

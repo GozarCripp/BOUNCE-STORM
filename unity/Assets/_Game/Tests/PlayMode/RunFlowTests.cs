@@ -8,16 +8,14 @@ using BounceStorm.Gameplay;
 
 namespace BounceStorm.Tests
 {
-    // The run flow on the real stage: hit, death replay, respawn; a bomb that kills the
-    // boss; the high score on pause. Each test loads Stage.unity fresh and turns the
-    // waves off, so nothing random hits her.
-    public class RunFlowTests
+    // Loads Stage.unity fresh for each test and turns the waves off, so nothing random hits her.
+    public abstract class StageTest
     {
         const string StagePath = "Assets/_Game/Scenes/Stage.unity";
 
-        GameSession _session;
-        StageDirector _director;
-        ReplayDirector _replay;
+        protected GameSession _session;
+        protected StageDirector _director;
+        protected ReplayDirector _replay;
 
         [UnitySetUp]
         public IEnumerator LoadStage()
@@ -46,7 +44,12 @@ namespace BounceStorm.Tests
             Time.timeScale = 1f;
             yield return null;
         }
+    }
 
+    // The run flow: hit, death replay, respawn; a bomb that kills the boss; the high
+    // score on pause.
+    public class RunFlowTests : StageTest
+    {
         [UnityTest]
         public IEnumerator Hit_WaitsForDeathReplay_ThenRespawns()
         {

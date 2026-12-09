@@ -40,7 +40,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Audit fixes (David picked all 8): bomb-kill keeps the boss replay; her shots keep flying to the horizon in the death replay; enemies keep aiming at her while she's down; high score saved when the app is paused or closed; test framework + play-mode tests for the run flow; drop unread counters, stale comments, duplicate shot check
 
 ## Phase 3 — Mobile
-- [ ] Portrait safe-area layout, on-screen bomb and pause buttons
+- [x] Portrait safe-area layout, on-screen bomb and pause buttons
 - [ ] First Android build on David's phone
 - [ ] Hold 60 fps on the phone (profile, optimize)
 - [ ] Ponytail audit focused on mobile: per-frame allocations, shader and post-processing cost (keep bloom on mobile?), slow paths; David picks the fixes

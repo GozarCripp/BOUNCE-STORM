@@ -25,6 +25,7 @@ namespace BounceStorm.Gameplay
         public bool Dragging { get; private set; }
 
         Vector2 _lastPointer;
+        bool _pressOnUi;          // this press began on a button: it doesn't steer her
 
         void Update()
         {
@@ -108,10 +109,13 @@ namespace BounceStorm.Gameplay
             if (pointer == null || !pointer.press.isPressed)
             {
                 Dragging = false;
+                _pressOnUi = false;
                 return false;
             }
 
             Vector2 pos = pointer.position.ReadValue();
+            if (pointer.press.wasPressedThisFrame) _pressOnUi = PointerUi.IsOverUi(pos);
+            if (_pressOnUi) return false;
             if (!Dragging)
             {
                 Dragging = true;
