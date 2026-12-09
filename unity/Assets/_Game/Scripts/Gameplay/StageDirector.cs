@@ -70,7 +70,7 @@ namespace BounceStorm.Gameplay
 
         void OnBossDefeated(Boss b)
         {
-            if (EnemyBullets.Instance != null) EnemyBullets.Instance.ClearAll();
+            if (EnemyBullets.Instance != null) EnemyBullets.Instance.ClearAll(scored: true);
             if (Waves != null) Waves.ClearAll();
             if (PlayerHitbox.Instance != null) PlayerHitbox.Instance.Protect(SafeFramesAfterBoss / Playfield.FrameRate);
             BossDefeated?.Invoke(b);

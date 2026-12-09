@@ -133,7 +133,7 @@ namespace BounceStorm.Gameplay
                 _pause = 70f;
                 TauntText = Taunts[UnityEngine.Random.Range(0, Taunts.Length)];
                 TauntFrames = 110f;
-                EnemyBullets.Instance?.ClearAll();
+                EnemyBullets.Instance?.ClearAll(scored: true);
                 Kick(8f);
                 Taunted?.Invoke(this, TauntText);
             }

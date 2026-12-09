@@ -50,6 +50,7 @@ namespace BounceStorm.Gameplay
         // Raised by hit detection.
         public event Action<Vector3> PlayerHit;          // where she was hit
         public event Action<Vector3> Grazed;             // bullet position
+        public event Action<int, bool> Cleared;          // how many, and whether the clear scores
 
         void OnEnable() => Instance = this;
         void OnDisable() { if (Instance == this) Instance = null; }
@@ -73,11 +74,14 @@ namespace BounceStorm.Gameplay
         // Angle from a point towards a target (both world positions).
         public static float AimAngle(Vector3 from, Vector3 to) => Mathf.Atan2(to.z - from.z, to.x - from.x);
 
-        // Removes every bullet (player hit, bomb, boss phase change). Returns how many there were.
-        public int ClearAll()
+        // Removes every bullet. Returns how many there were.
+        // scored: the clear pays 10 points a bullet (bomb, boss phase change, boss kill);
+        // a hit on the player clears without scoring.
+        public int ClearAll(bool scored = false)
         {
             int n = Count;
             Count = 0;
+            Cleared?.Invoke(n, scored);
             return n;
         }
 
@@ -88,7 +92,9 @@ namespace BounceStorm.Gameplay
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             var hitbox = PlayerHitbox.Instance;
-            bool checkPlayer = hitbox != null && hitbox.CanBeHit;
+            // Grazes count even while she's invulnerable (browser); hits only when she can be hit.
+            bool checkPlayer = hitbox != null && hitbox.isActiveAndEnabled;
+            bool canHit = checkPlayer && hitbox.CanBeHit;
             Vector2 p = checkPlayer ? new Vector2(hitbox.transform.position.x, hitbox.transform.position.z) : default;
             float hitR = checkPlayer ? hitbox.HitRadius + hitbox.BulletRadius : 0f;
             float hitR2 = hitR * hitR;
@@ -108,8 +114,8 @@ namespace BounceStorm.Gameplay
                 float d2 = (b - p).sqrMagnitude;
                 if (d2 < hitR2)
                 {
+                    if (!canHit) continue;          // passes through her; too close to count as a graze
                     Vector3 at = hitbox.transform.position;
-                    checkPlayer = false;            // one hit per frame is enough
                     PlayerHit?.Invoke(at);
                     hitbox.TakeHit();
                     return;                         // the hit clears the screen
