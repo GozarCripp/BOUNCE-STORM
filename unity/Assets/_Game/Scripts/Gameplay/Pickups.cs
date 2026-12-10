@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace BounceStorm.Gameplay
 {
@@ -48,6 +50,7 @@ namespace BounceStorm.Gameplay
 
         public int ActiveCount => _active.Count;
         public int Collected { get; private set; }
+        public event Action<PickupKind, Vector3> PickedUp;    // kind, where
 
         class Item
         {
@@ -210,6 +213,7 @@ namespace BounceStorm.Gameplay
         void Collect(Item it)
         {
             Collected++;
+            PickedUp?.Invoke(it.Kind, it.T.position);
             var score = ScoreKeeper.Instance;
             switch (it.Kind)
             {

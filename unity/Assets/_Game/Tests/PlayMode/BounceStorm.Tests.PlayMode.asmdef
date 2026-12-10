@@ -2,6 +2,7 @@
     "name": "BounceStorm.Tests.PlayMode",
     "references": [
         "BounceStorm",
+        "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

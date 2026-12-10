@@ -27,6 +27,7 @@ namespace BounceStorm.Gameplay
         public float LevelProgress => IsMax ? 1f : Power / (float)NextCost;
 
         public event Action<int> LevelChanged;                       // new level
+        public event Action<int> LevelLost;                          // new level, after a death
 
         // P needed to go from `level` to the next.
         public int Cost(int level) => FirstLevelCost + CostStep * (level - 1);
@@ -53,16 +54,8 @@ namespace BounceStorm.Gameplay
             int before = Level;
             Level = Mathf.Max(1, Level - LevelsLostOnDeath);
             Power = 0;
-            if (Level != before) LevelChanged?.Invoke(Level);
+            if (Level != before) { LevelChanged?.Invoke(Level); LevelLost?.Invoke(Level); }
             return before > 1 ? Mathf.FloorToInt(Cost(Level) * ScatterShare) : 0;
-        }
-
-        public void ResetRun()
-        {
-            int before = Level;
-            Level = 1;
-            Power = 0;
-            if (Level != before) LevelChanged?.Invoke(Level);
         }
     }
 }
