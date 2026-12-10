@@ -28,7 +28,12 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [x] Score, chain multiplier, graze bonus, bomb gauge
 - [x] Bomb, lives, game over, local high score save
 - [x] Easy and Arcade modes (Easy = bigger hitbox, continues)
-- [ ] Balance pass on the phone: staying in the middle and wiggling beats the waves too easily (David's play-test). Ideas: waves from the sides and from behind, enemies that sweep the centre, aim that leads her movement, denser fire later in a stage
+- Balance pass: staying in the middle and wiggling beats the waves too easily (David's play-test). Measured with the `BalanceProbe` play-mode test (explicit; run by name): a bot that camps the bottom centre and dodges simply goes untouched through stage 1's waves in 6/6 runs. Split into:
+  - [x] Balance 1: aimed shots lead her movement; fire and waves get denser through a stage (Easy gentler)
+    - Done 2026-12-10: half the aimed volleys lead her (all of them leading made a wiggle *safer*: shots went where she'd turned away from); `Difficulty.Heat` ramps fire (+60%, Easy +30%) and wave rate (+40%, Easy +20%) up to the boss. Probe after: the camper is still untouched 6/6, and only 0.06 bullets a second even pass near her. Aim isn't the problem: almost no fire reaches the bottom centre, so Balance 2 is the real fix.
+  - [ ] Balance 2: new wave shapes: lines that cross from the sides, enemies that sweep down the centre
+  - [ ] Balance 3 (only if the probe and David still find it easy): waves from behind, with a warning first
+  - [ ] Balance check on the phone (waiting for a phone)
 
 ## Phase 2 — Port the look
 - [x] Water shader matching the browser version (top priority, keep it as is)

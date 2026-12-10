@@ -31,6 +31,7 @@ namespace BounceStorm.Gameplay
 
         void Start()
         {
+            Difficulty.Heat = 0f;
             Difficulty.Set(Difficulty.Current.Easy, Difficulty.Current.Stage);   // apply bullet speed
             StageStarted?.Invoke(Stage);
         }
@@ -44,6 +45,7 @@ namespace BounceStorm.Gameplay
                 StageFrames += dt;
                 if (StageFrames > BossAfterFrames) SpawnBoss();
             }
+            Difficulty.Heat = Mathf.Clamp01(StageFrames / BossAfterFrames);
             if (Waves != null) Waves.Spawning = !_bossOut && !StageClear;
 
             if (StageClear && (ClearFramesLeft -= dt) <= 0f)

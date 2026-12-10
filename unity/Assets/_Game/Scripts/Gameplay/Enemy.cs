@@ -11,6 +11,8 @@ namespace BounceStorm.Gameplay
     //
     //   Saucer:    3 HP, radius 15 px, 100 pts. Drifts down 2.1 px/frame, sways sideways,
     //              fires 1 aimed bullet every 90 frames while on the playfield.
+    //   (Balance pass: aimed shots lead her a little, and fire speeds up as a stage heats
+    //    up; see Difficulty.)
     //   Flamingo:  18 HP, radius 26 px, 450 pts. Floats down (fast, then slow), sways,
     //              fires 5 aimed bullets 0.2 rad apart every 100 frames.
     //   Turret:    30 HP, radius 24 px, 700 pts. Glides to y=130, spins out 2 bullets every
@@ -83,19 +85,19 @@ namespace BounceStorm.Gameplay
                 case EnemyType.Saucer:
                     _y += 2.1f * dt;
                     _x = _x0 + Mathf.Sin(_t * 0.05f + _ph) * _amp;
-                    if (_f >= 90f / d.FireRate && _y > 0f && _y < 500f) { _f = 0f; Fire(1, 0f, 3.2f, 0); }
+                    if (_f >= 90f / d.FireRateNow && _y > 0f && _y < 500f) { _f = 0f; Fire(1, 0f, 3.2f, 0); }
                     break;
                 case EnemyType.Flamingo:
                     _y += (_y < 200f ? 1.3f : 0.6f) * dt;
                     _x = _x0 + Mathf.Sin(_t * 0.03f) * 50f;
-                    if (_f >= 100f / d.FireRate && _y > 0f) { _f = 0f; Fire(5, 0.2f, 2.8f, 1); }
+                    if (_f >= 100f / d.FireRateNow && _y > 0f) { _f = 0f; Fire(5, 0.2f, 2.8f, 1); }
                     break;
                 case EnemyType.BeachBallTurret:
                     if (_t < 420f) _y += (130f - _y) * (1f - Mathf.Pow(1f - 0.04f, dt));
                     else _y -= 2f * dt;
-                    while (_f >= 7f / d.FireRate && _y > 0f)
+                    while (_f >= 7f / d.FireRateNow && _y > 0f)
                     {
-                        _f -= 7f / d.FireRate;
+                        _f -= 7f / d.FireRateNow;
                         _a += 0.33f;
                         Spin(-_a, 2.4f, 2);              // browser angles point down the screen; Unity's Z points up
                         Spin(-_a - Mathf.PI, 2.4f, 2);
@@ -122,18 +124,32 @@ namespace BounceStorm.Gameplay
                 Release();
         }
 
-        // Aimed shots: n bullets centred on the player, `step` radians apart.
+        // Aimed shots: n bullets centred on the player, `step` radians apart. Half the volleys
+        // aim part of the way to where she's heading (Difficulty.LeadShare), the rest straight
+        // at her, so neither a steady drift nor a quick turn back is always safe.
         void Fire(int n, float step, float speedPxPerFrame, int kind)
         {
             var bullets = EnemyBullets.Instance;
             var hb = PlayerHitbox.Instance;
             if (bullets == null) return;
             Vector3 from = transform.position;
-            float aim = hb != null ? EnemyBullets.AimAngle(from, hb.transform.position) : -Mathf.PI / 2f;
             float speed = Playfield.Speed(speedPxPerFrame);
+            float aim = hb != null
+                ? EnemyBullets.AimAngle(from, LeadTarget(from, hb, speed * bullets.SpeedScale, UnityEngine.Random.value < 0.5f ? Difficulty.Current.LeadShare : 0f))
+                : -Mathf.PI / 2f;
             int half = n / 2;
             for (int i = -half; i <= half; i++)
                 bullets.Spawn(from, aim + i * step, speed, kind);
+        }
+
+        // Where she'll be when a bullet fired now reaches her, `share` of the way (0 = where she is).
+        public static Vector3 LeadTarget(Vector3 from, PlayerHitbox hb, float bulletSpeed, float share)
+        {
+            Vector3 her = hb.transform.position;
+            if (share <= 0f || bulletSpeed <= 0f) return her;
+            float flight = new Vector2(her.x - from.x, her.z - from.z).magnitude / bulletSpeed;
+            Vector3 v = hb.Velocity;
+            return her + new Vector3(v.x, 0f, v.z) * (flight * share);
         }
 
         void Spin(float angle, float speedPxPerFrame, int kind) =>

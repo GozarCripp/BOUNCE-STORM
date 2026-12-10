@@ -32,6 +32,11 @@ namespace BounceStorm.Gameplay
         public float DotFocusScale = 1.3f;
 
         public float Invulnerable { get; private set; }
+        // How fast she's moving (world units per second, smoothed over a few frames),
+        // from her position whatever moves her: drag, keys or a test. Enemies lead with it.
+        public Vector3 Velocity { get; private set; }
+        Vector3 _lastPos;
+        bool _hasLastPos;
         public bool CanBeHit => Invulnerable <= 0f && isActiveAndEnabled;
 
         public event Action Hit;
@@ -42,6 +47,8 @@ namespace BounceStorm.Gameplay
             if (Player == null) Player = GetComponent<PlayerController>();
             Invulnerable = StartInvulnerability;
             _blink = true;
+            Velocity = Vector3.zero;
+            _hasLastPos = false;      // a respawn moves her: not a dash
         }
 
         bool _blink;
@@ -76,6 +83,12 @@ namespace BounceStorm.Gameplay
 
         void Update()
         {
+            float dt = Time.deltaTime;
+            Vector3 pos = transform.position;
+            if (_hasLastPos && dt > 0f)
+                Velocity = Vector3.Lerp(Velocity, (pos - _lastPos) / dt, 1f - Mathf.Exp(-dt * 20f));
+            _lastPos = pos; _hasLastPos = true;
+
             if (Invulnerable > 0f)
             {
                 Invulnerable = Mathf.Max(0f, Invulnerable - Time.deltaTime);

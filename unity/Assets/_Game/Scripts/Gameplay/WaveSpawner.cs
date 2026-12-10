@@ -4,7 +4,8 @@ using UnityEngine;
 namespace BounceStorm.Gameplay
 {
     // Sends enemy waves like the browser version: the first after 60 frames,
-    // then one every 95 frames (Easy 130, faster on later stages). Each wave is one of:
+    // then one every 95 frames (Easy 130, faster on later stages and as a stage heats up).
+    // Each wave is one of:
     //   40%  a diagonal line of 5 saucers (Easy 4) that sway widely
     //   30%  a zig-zag column of 5 saucers that sway a little
     //   20%  one flamingo
@@ -35,7 +36,7 @@ namespace BounceStorm.Gameplay
             if (!Spawning) return;
             _timer -= Time.deltaTime * Playfield.FrameRate;
             if (_timer > 0f) return;
-            _timer += Difficulty.Current.WaveIntervalFrames;
+            _timer += Difficulty.Current.WaveIntervalNow;
             SpawnWave();
         }
 
