@@ -91,6 +91,10 @@ Starts after Phase 5 (David, 2026-12-09: one Claude session at a time on his lap
 - [ ] Dialogue box system (portraits + text)
 - [ ] Pre-boss chats for each boss
 
+## Later — Costumes (last feature or a future update; see GAME_DESIGN.md "Costumes")
+- [ ] Costume system: same silhouette, new pattern and palette per character
+- [ ] Earned themed sets wearable by the whole cast (Lifeguard Duty, Night Surf, Festival)
+
 ## Phase 10 — Store release
 - [ ] Decide monetization (none / ads / purchases / paid)
 - [ ] Final name, app icon, screenshots, store listing
