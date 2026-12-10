@@ -47,19 +47,27 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [ ] Ponytail audit focused on mobile (waiting for a phone): per-frame allocations, shader and post-processing cost (keep bloom on mobile?), slow paths; 3:4 tablets see less of the field ahead (width is locked) and the BOMB button covers more of it; the AI-assistant package's shaders end up in the build; the sky shader's pow() warning; David picks the fixes
 
 ## Phase 4 — Art (Blender, toon-shaded, cute anime)
+Starts after Phase 5 (David, 2026-12-09: one Claude session at a time on his laptop). An art bible draft from an earlier session is in `art/ART_BIBLE.md`, untracked and waiting for David's OK.
+
 - [ ] Art bible: palette, proportions, toon shading rules
 - [ ] Player character model + rig
 - [ ] Jiggle and hair physics bones (toned down, cute)
 - [ ] Enemies: saucer, flamingo, beach-ball turret
 - [ ] Boss 1 model
 - [ ] Islands, palms, props
-- [ ] Remind David: get the Android phone for Phase 3's waiting items, then do those before Phase 5
+- [ ] Remind David: get the Android phone for Phase 3's waiting items, then do those before Phase 6
 
 ## Phase 5 — Feature: power-ups
 - [x] Power-up drops from enemies (P power, point gems, rare bomb; -1 level and a small P scatter on death)
 - [x] Shot upgrade levels: at least 10 shot variants, growing from a basic spread to a screen-filling "bullet-hell maker" storm
 - [x] Power-up feedback (sound, flash, UI)
-- [ ] Power-up models in Blender (P, gem, bomb items), made in this session; the separate art session starts after Phase 5
+- [ ] Power-up models in Blender (P, gem, bomb items). David's choice: do this before Phase 4, in a Blender session (needs Blender open with the MCP add-on). Make them look sick, cute arcade style:
+  - **P coin** (power): hot pink `#FF3D8B` coin with a white rim and a raised white "P" on both faces, about 1.9 m across. In game it stands upright, faces the camera and rocks ±35°, so the front face points **-Y in Blender** (+Z in Unity).
+  - **Gem** (points): sunshine yellow `#FFE14D` faceted jewel, about 1 m. Spins around the vertical axis, so it must look good from every side.
+  - **Bomb item**: white ball about 1.8 m with a pink band and a pink "B" (or a little fuse), also spins around the vertical.
+  - Read at about 40 px on a phone from the tilted top-down camera: bold silhouettes, flat base colors per material slot (the Unity `Toon.shader` does the shading and outline). At most 800 triangles and 2 materials each (art-bible prop budget). Origin at the centre.
+  - Files: source `art/blender/pickups.blend`, renders in `art/renders/`, export FBX (Apply Transform, Forward -Z, Up Y, 1 unit = 1 m) to `unity/Assets/_Game/Art/Pickups/Pickup_Power.fbx`, `Pickup_Gem.fbx`, `Pickup_Bomb.fbx`.
+  - Unity hookup: in `Stage.unity`, the `Pickups Manager` has three inactive templates (`Template Power`, `Template Gem`, `Template Bomb`) built from primitives and TextMeshPro letters. Replace their children with the FBX models. Use the existing toon materials (`Toon_HotPink`, `Toon_Sunshine`, `Toon_White` in `Assets/_Game/Materials/`) or new ones made from `Toon.shader`. Keep the templates inactive and about the same size. Check in play mode with a capture of drops, then run the play-mode tests (22 pass now).
 
 ## Phase 6 — Feature: playable characters
 - [ ] Character select screen
