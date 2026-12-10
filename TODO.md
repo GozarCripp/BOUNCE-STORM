@@ -41,9 +41,10 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 
 ## Phase 3 — Mobile
 - [x] Portrait safe-area layout, on-screen bomb and pause buttons
-- [ ] First Android build on David's phone
-- [ ] Hold 60 fps on the phone (profile, optimize)
-- [ ] Ponytail audit focused on mobile: per-frame allocations, shader and post-processing cost (keep bloom on mobile?), slow paths; David picks the fixes
+- [x] Android build (APK) and Device Simulator check on common phone shapes
+- [ ] Install and test on a real Android phone: controls feel, pause on leaving the app, saves (waiting for a phone: skip until David has one; he expects one by the end of Phase 4)
+- [ ] Hold 60 fps on the phone (profile, optimize) (waiting for a phone)
+- [ ] Ponytail audit focused on mobile (waiting for a phone): per-frame allocations, shader and post-processing cost (keep bloom on mobile?), slow paths; 3:4 tablets see less of the field ahead (width is locked) and the BOMB button covers more of it; the AI-assistant package's shaders end up in the build; the sky shader's pow() warning; David picks the fixes
 
 ## Phase 4 — Art (Blender, toon-shaded, cute anime)
 - [ ] Art bible: palette, proportions, toon shading rules
@@ -52,6 +53,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [ ] Enemies: saucer, flamingo, beach-ball turret
 - [ ] Boss 1 model
 - [ ] Islands, palms, props
+- [ ] Remind David: get the Android phone for Phase 3's waiting items, then do those before Phase 5
 
 ## Phase 5 — Feature: power-ups
 - [ ] Power-up drops from enemies
