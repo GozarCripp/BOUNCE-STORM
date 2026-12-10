@@ -56,9 +56,10 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [ ] Remind David: get the Android phone for Phase 3's waiting items, then do those before Phase 5
 
 ## Phase 5 — Feature: power-ups
-- [ ] Power-up drops from enemies
-- [ ] Shot upgrade levels
+- [x] Power-up drops from enemies (P power, point gems, rare bomb; -1 level and a small P scatter on death)
+- [ ] Shot upgrade levels: at least 10 shot variants, growing from a basic spread to a screen-filling "bullet-hell maker" storm
 - [ ] Power-up feedback (sound, flash, UI)
+- [ ] Power-up models in Blender (P, gem, bomb items), made in this session; the separate art session starts after Phase 5
 
 ## Phase 6 — Feature: playable characters
 - [ ] Character select screen

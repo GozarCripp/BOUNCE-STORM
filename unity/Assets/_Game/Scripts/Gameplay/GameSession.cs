@@ -186,7 +186,15 @@ namespace BounceStorm.Gameplay
             return true;
         }
 
-        void OnBombEarned() => Bombs = Mathf.Min(MaxBombs, Bombs + 1);
+        void OnBombEarned() => GiveBomb();
+
+        // +1 bomb (gauge or bomb item). False when the stock is already full.
+        public bool GiveBomb()
+        {
+            if (Bombs >= MaxBombs) return false;
+            Bombs++;
+            return true;
+        }
 
         // ---- death and respawn -------------------------------------------------------
         void OnHit()

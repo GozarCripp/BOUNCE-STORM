@@ -100,6 +100,9 @@ namespace BounceStorm.Gameplay
             ScoreChanged?.Invoke(Score);
         }
 
+        // Points from items (gems, P and bombs once she's full).
+        public void AddPoints(long points) => Add(points);
+
         void Add(long points)
         {
             if (points == 0) return;
