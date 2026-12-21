@@ -59,7 +59,7 @@ Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: 
 - [ ] Player character model + rig, split into steps David approves with renders (source `art/blender/player.blend`, built by scripts in `art/blender/`):
   - [x] Body blockout: ~6 heads tall, athletic, T-pose; toon renders front / side / back next to a head-height scale (v4 approved 2026-12-21: 1.62 m, 6 heads, more muscular, ~15% body fat; `art/renders/player_blockout_v4.png`)
   - [x] Head and hair: face, texture eyes, high whip ponytail (approved 2026-12-21 with a slimmer neck; `art/renders/player_head_v2.png`)
-  - [ ] Outfit: white crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats, aqua sun visor
+  - [x] Outfit: white crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats, aqua sun visor (approved 2026-12-21 with blonde `#F2C25C` hair and fair `#F4D2B8` skin; `art/renders/player_outfit_v1.png`)
   - [ ] Rig: Rigify for posing + clean deform skeleton for Unity Humanoid; one power-pose render; FBX into `unity/Assets/_Game/Art/Characters/`
 - [ ] Jiggle and hair physics bones (toned down, cute)
 - [ ] Enemies: saucer, flamingo, beach-ball turret
