@@ -227,15 +227,14 @@ def clear_scene():
                 coll.remove(d)
 
 
-def build():
+def build(include_head=True, body_hex='#D9CFE6'):
     h = helpers()
     clear_scene()
-    clay = h['toon_mat']('Blockout_Clay', '#D9CFE6')
+    clay = h['toon_mat']('Blockout_Clay' if body_hex == '#D9CFE6' else 'Player_Skin', body_hex)
     out = h['outline_mat']()
     body = skin_body()
-    hd = head()
     bust = chest()
-    parts = [body, hd] + bust + glutes()
+    parts = [body] + ([head()] if include_head else []) + bust + glutes()
     fused = fuse(parts, clay, out)
     # group under an empty so the whole figure can be duplicated for turnarounds
     root = bpy.data.objects.new('PlayerBlockout', None)

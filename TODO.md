@@ -56,7 +56,7 @@ Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: 
 
 - [x] Art bible: palette, proportions, toon shading rules (`art/ART_BIBLE.md`, approved 2026-12-21)
 - [ ] Player character model + rig, split into steps David approves with renders (source `art/blender/player.blend`, built by scripts in `art/blender/`):
-  - [ ] Body blockout: ~6 heads tall, athletic, T-pose; toon renders front / side / back next to a head-height scale
+  - [x] Body blockout: ~6 heads tall, athletic, T-pose; toon renders front / side / back next to a head-height scale (v4 approved 2026-12-21: 1.62 m, 6 heads, more muscular, ~15% body fat; `art/renders/player_blockout_v4.png`)
   - [ ] Head and hair: face, texture eyes, high whip ponytail
   - [ ] Outfit: white crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats, aqua sun visor
   - [ ] Rig: Rigify for posing + clean deform skeleton for Unity Humanoid; one power-pose render; FBX into `unity/Assets/_Game/Art/Characters/`
