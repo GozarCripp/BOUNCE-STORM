@@ -55,6 +55,7 @@ def outline_mat():
     em.inputs['Color'].default_value = srgb('#1B1036')
     nt.links.new(em.outputs[0], out.inputs['Surface'])
     m.use_backface_culling = True
+    m.use_backface_culling_shadow = True   # the inverted hull must not shadow the model inside it
     return m
 
 

@@ -341,4 +341,44 @@ def build_step2():
     rig = bpy.data.objects['PlayerRig']
     skel = build_skeleton(rig)
     rep = remap_weights(skel, MESHES)
+    rep['hair_ponytail_verts'] = fix_hair_weights(skel)   # defined below; runs at call time
     return {'skeleton': skel.name, 'bones': len(skel.data.bones), 'meshes': rep}
+
+
+def fix_hair_weights(skel=None, hair='Player_Hair', reach=0.08):
+    """Ponytail strands blend smoothly along the 4 ponytail bones by how far down the chain they sit;
+    everything else in the hair is rigid to the Head (auto heat weights stray on thin strands)."""
+    skel = skel or bpy.data.objects['PlayerSkeleton']
+    ob = bpy.data.objects[hair]
+    bones = skel.data.bones
+    pts = [bones['Ponytail1'].head_local] + [bones[f'Ponytail{i}'].tail_local for i in range(1, 5)]
+    pts = [skel.matrix_world @ p for p in pts]
+    names = ['Head'] + [f'Ponytail{i}' for i in range(1, 5)]
+    ob.vertex_groups.clear()
+    groups = {n: ob.vertex_groups.new(name=n) for n in names}
+    head_y = (skel.matrix_world @ bones['Head'].head_local).y
+    n_tail = 0
+    for v in ob.data.vertices:
+        p = ob.matrix_world @ v.co
+        best = None
+        for i in range(4):
+            a, b = pts[i], pts[i + 1]
+            ab = b - a
+            t = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
+            d = (a + ab * t - p).length
+            if best is None or d < best[0]:
+                best = (d, i, t)
+        d, i, t = best
+        s = i + t                                     # 0 at the tie, 4 at the tip
+        if d > reach or p.y < head_y + 0.05 or s < 0.02:
+            groups['Head'].add([v.index], 1.0, 'REPLACE')
+            continue
+        n_tail += 1
+        w = {'Head': max(0.0, 1.0 - s / 0.5) if s < 0.5 else 0.0}
+        for k in range(4):
+            w[f'Ponytail{k + 1}'] = max(0.0, 1.0 - abs(s - (k + 0.5)))
+        tot = sum(w.values())
+        for n, x in w.items():
+            if x > 0:
+                groups[n].add([v.index], x / tot, 'REPLACE')
+    return {'ponytail_verts': n_tail, 'total': len(ob.data.vertices)}

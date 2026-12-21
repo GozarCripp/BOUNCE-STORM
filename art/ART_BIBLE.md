@@ -35,6 +35,7 @@ Every character must read on both the day (light blue) and night (dark violet) w
 ## 3. Proportions and style
 - **Anime heroines, Teen 12+**: big expressive eyes, small nose and mouth, clean rounded shapes; confident, athletic, never pin-up.
 - **Height: 5.5 to 6.5 heads tall, athletic and fit** (David, 2026-12-09, mandatory). Readability at phone size comes from hair shape, colour blocking and pose, not from a chibi head.
+- **JoJo-style stances are mandatory** (David, 2026-12-21): hero shots, victory, boss intros and slow-mo moments use twisted, S-curved, theatrical power stances (contrapposto pushed hard, counter-twisted chest, splayed hands framing the face, dutch-angle camera). It is the game's swag, but a *subtle* nod: original poses in that spirit, never a copy of a known pose, character or sound effect.
 - Head is the biggest read from above: hair shape and color must identify the character on their own.
 - Swimwear is sporty and cute (one-piece, tankini, rash guard, board shorts, sporty bikini). No cleavage or camera framing on bodies.
 - Bust and hip jiggle: small, cute bounce only. Hair physics is where the motion goes.
