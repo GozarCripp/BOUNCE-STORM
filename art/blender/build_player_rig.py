@@ -216,3 +216,129 @@ def orbit_sheet(path, views=(0, 90, 180), center=(0, 0, 0.82), dist=6.0, ortho=2
     out.save()
     bpy.data.images.remove(out)
     return path
+
+
+# ================================================================ step 2: clean deform skeleton
+# 60 bones named after Unity's HumanBodyBones (auto-maps to a Humanoid avatar), each following a Rigify
+# ORG bone (or DEF bone for the forearm twist) with Copy Transforms. Mesh weights move from Rigify's 78
+# DEF bones onto these by summing (see `merge`), so the export rig is small and the controls stay Rigify's.
+FINGERS = (('Thumb', 'thumb'), ('Index', 'f_index'), ('Middle', 'f_middle'), ('Ring', 'f_ring'),
+           ('Little', 'f_pinky'))
+JOINTS = ('Proximal', 'Intermediate', 'Distal')
+
+
+def skeleton_spec():
+    """(name, parent, head_from, tail_from, follow, merged DEF groups)"""
+    S = []
+
+    def add(name, parent, src, follow=None, tail=None, merge=()):
+        S.append((name, parent, src, tail or src, follow or src, list(merge)))
+
+    add('Hips', None, 'ORG-spine', merge=('DEF-spine', 'DEF-pelvis.L', 'DEF-pelvis.R'))
+    add('Spine', 'Hips', 'ORG-spine.001', merge=('DEF-spine.001',))
+    add('Chest', 'Spine', 'ORG-spine.002', merge=('DEF-spine.002',))
+    add('UpperChest', 'Chest', 'ORG-spine.003', merge=('DEF-spine.003',))
+    add('Neck', 'UpperChest', 'ORG-spine.004', tail='ORG-spine.005', merge=('DEF-spine.004', 'DEF-spine.005'))
+    add('Head', 'Neck', 'ORG-spine.006', merge=('DEF-spine.006',))
+    for i in range(1, 5):
+        add(f'Ponytail{i}', 'Head' if i == 1 else f'Ponytail{i - 1}', f'ORG-ponytail.0{i}',
+            tail='ORG-ponytail.05' if i == 4 else None,
+            merge=(f'DEF-ponytail.0{i}',) + (('DEF-ponytail.05',) if i == 4 else ()))
+    for s, P in (('L', 'Left'), ('R', 'Right')):
+        add(f'{P}Shoulder', 'UpperChest', f'ORG-shoulder.{s}', merge=(f'DEF-shoulder.{s}',))
+        add(f'{P}UpperArm', f'{P}Shoulder', f'ORG-upper_arm.{s}',
+            merge=(f'DEF-upper_arm.{s}', f'DEF-upper_arm.{s}.001'))
+        add(f'{P}LowerArm', f'{P}UpperArm', f'ORG-forearm.{s}', merge=(f'DEF-forearm.{s}',))
+        add(f'{P}LowerArmTwist', f'{P}LowerArm', f'DEF-forearm.{s}.001', merge=(f'DEF-forearm.{s}.001',))
+        add(f'{P}Hand', f'{P}LowerArm', f'ORG-hand.{s}',
+            merge=(f'DEF-hand.{s}',) + tuple(f'DEF-palm.0{k}.{s}' for k in range(1, 5)))
+        for F, f in FINGERS:
+            for k, jn in enumerate(JOINTS, 1):
+                add(f'{P}{F}{jn}', f'{P}Hand' if k == 1 else f'{P}{F}{JOINTS[k - 2]}', f'ORG-{f}.0{k}.{s}',
+                    merge=(f'DEF-{f}.0{k}.{s}',))
+        add(f'{P}UpperLeg', 'Hips', f'ORG-thigh.{s}', merge=(f'DEF-thigh.{s}', f'DEF-thigh.{s}.001'))
+        add(f'{P}LowerLeg', f'{P}UpperLeg', f'ORG-shin.{s}', merge=(f'DEF-shin.{s}', f'DEF-shin.{s}.001'))
+        add(f'{P}Foot', f'{P}LowerLeg', f'ORG-foot.{s}', merge=(f'DEF-foot.{s}',))
+        add(f'{P}Toes', f'{P}Foot', f'ORG-toe.{s}', merge=(f'DEF-toe.{s}',))
+        add(f'{P}Breast', 'Chest', f'ORG-breast.{s}', merge=(f'DEF-breast.{s}',))
+    return S
+
+
+def build_skeleton(rig, name='PlayerSkeleton'):
+    old = bpy.data.objects.get(name)
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+    spec = skeleton_spec()
+    arm = bpy.data.armatures.new(name)
+    ob = bpy.data.objects.new(name, arm)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.matrix_world = rig.matrix_world.copy()
+    ob.show_in_front = True
+    arm.display_type = 'STICK'
+    src = rig.data.bones
+    if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.edit_bones
+    for nm, parent, h, t, _, _ in spec:
+        b = eb.new(nm)
+        b.head = src[h].head_local
+        b.tail = src[t].tail_local
+        b.align_roll(src[h].matrix_local.col[2].xyz)
+        b.use_deform = True
+    for nm, parent, *_ in spec:
+        if parent:
+            eb[nm].parent = eb[parent]
+            eb[nm].use_connect = False
+    bpy.ops.object.mode_set(mode='POSE')
+    for nm, _, _, _, follow, _ in spec:
+        c = ob.pose.bones[nm].constraints.new('COPY_TRANSFORMS')
+        c.target, c.subtarget = rig, follow
+    bpy.ops.object.mode_set(mode='OBJECT')
+    return ob
+
+
+def remap_weights(skel, meshes):
+    """Move each mesh from Rigify DEF groups to skeleton groups (summed), and deform it by the skeleton."""
+    to_new = {d: nm for nm, _, _, _, _, merge in skeleton_spec() for d in merge}
+    out = {}
+    for name in meshes:
+        ob = bpy.data.objects[name]
+        idx = {g.index: g.name for g in ob.vertex_groups}
+        per_vert = []
+        for v in ob.data.vertices:
+            w = {}
+            for g in v.groups:
+                n = to_new.get(idx[g.group])
+                if n and g.weight > 0:
+                    w[n] = w.get(n, 0.0) + g.weight
+            per_vert.append(w)
+        unmapped = sorted({n for n in idx.values() if n not in to_new})
+        ob.vertex_groups.clear()
+        groups = {}
+        for i, w in enumerate(per_vert):
+            for n, x in w.items():
+                g = groups.get(n) or groups.setdefault(n, ob.vertex_groups.new(name=n))
+                g.add([i], min(x, 1.0), 'REPLACE')
+        mw = ob.matrix_world.copy()
+        ob.parent = skel
+        ob.matrix_world = mw
+        for md in ob.modifiers:
+            if md.type == 'ARMATURE':
+                md.object = skel
+        out[name] = {'groups': len(groups), 'unmapped': unmapped}
+    return out
+
+
+MESHES = ['PlayerBlockout_Fused', 'Player_Head', 'Player_Hair', 'Player_Top', 'Player_Shorts',
+          'Player_Float.L', 'Player_Float.R', 'Player_Visor', 'Player_Scrunchie']
+
+
+def build_step2():
+    rig = bpy.data.objects['PlayerRig']
+    skel = build_skeleton(rig)
+    rep = remap_weights(skel, MESHES)
+    return {'skeleton': skel.name, 'bones': len(skel.data.bones), 'meshes': rep}

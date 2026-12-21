@@ -61,7 +61,7 @@ Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: 
   - [x] Head and hair: face, texture eyes, high whip ponytail (approved 2026-12-21 with a slimmer neck; `art/renders/player_head_v2.png`)
   - [x] Outfit: white crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats, aqua sun visor (approved 2026-12-21 with blonde `#F2C25C` hair and fair `#F4D2B8` skin; `art/renders/player_outfit_v1.png`)
   - [x] Rig 1: Rigify rig fitted to her joints (with ponytail chain); preview meshes bound and a test pose that deforms cleanly (`art/blender/build_player_rig.py`, `art/renders/player_rig_test_v1.png`; inner-thigh weights crease slightly, fix on the game mesh in Rig 4)
-  - [ ] Rig 2: clean deform skeleton (~55 bones, Unity Humanoid names, forearm and upper-arm twist bones) driven by the Rigify controls, made by our own script (no GameRig)
+  - [x] Rig 2: clean deform skeleton driven by the Rigify controls, made by our own script (no GameRig): `PlayerSkeleton`, 60 bones (budget), Unity HumanBodyBones names, forearm twist bones (upper-arm twist left to Unity's Humanoid twist setting), 4-bone ponytail, breast bones; `art/renders/player_rig_test_v2.png`
   - [ ] Rig 3: one dramatic power-pose render
   - [ ] Rig 4: game mesh at <= 8k triangles and <= 4 materials (real fingers), skinned to the deform skeleton; FBX into `unity/Assets/_Game/Art/Characters/`
 - [ ] Jiggle and hair physics bones (toned down, cute)
