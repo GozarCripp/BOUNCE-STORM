@@ -223,17 +223,17 @@ def shoot(path, cam_pos, target, lens=45, roll=0.0, colors=('#2AA7D9', '#46C3EE'
 def pose_attitude():
     """A: weight on her right leg, left hand on hip, finger-gun at the camera, chin down, smirk."""
     reset()
-    move('torso', (-0.035, 0.0, -0.025))
-    turn('hips', (0, 1, 0), 7)
+    move('torso', (-0.095, 0.0, -0.035))                         # hip thrown out to screen left
+    turn('hips', (0, 1, 0), 15)
     turn('hips', (0, 0, 1), -12)
     move('foot_ik.L', (0.06, -0.10, 0.0))
     turn('foot_ik.L', (0, 0, 1), 25)
     turn('chest', (0, 0, 1), 22)
-    turn('chest', (0, 1, 0), -6)
+    turn('chest', (0, 1, 0), -14)
     # left: hand on hip, elbow out and back
-    aim('upper_arm_fk.L', (0.33, 0.07, 1.04))
-    aim('forearm_fk.L', (0.155, 0.0, 0.94))
-    aim('hand_fk.L', (0.10, -0.02, 0.90))
+    aim('upper_arm_fk.L', (0.27, 0.07, 1.04))
+    aim('forearm_fk.L', (0.095, 0.0, 0.95))
+    aim('hand_fk.L', (0.04, -0.02, 0.91))
     # right: finger-gun straight down the lens
     cam = Vector(SHOTS['attitude'][1]['cam_pos'])
     sh = rig().pose.bones['upper_arm_fk.R'].head.copy()
@@ -275,8 +275,10 @@ def pose_landing():
     reach('R', (-0.30, -0.24, 0.04), pole=(-0.8, 0.3, 0.6))
     aim('hand_fk.R', (-0.31, -0.32, 0.0))
     curl('R', ('f_index', 'f_middle', 'f_ring', 'f_pinky'), 80)
-    reach('L', (0.68, 0.22, 0.78), pole=(0.4, -0.2, 0.9))
-    aim('hand_fk.L', (0.76, 0.26, 0.80))
+    upd()                                                         # back arm flung up and out toward screen right
+    shL = rig().pose.bones['upper_arm_fk.L'].head.copy()
+    reach('L', shL + Vector((0.24, -0.30, 0.38)), pole=shL + Vector((0.5, 0.1, 0.0)))
+    aim('hand_fk.L', shL + Vector((0.28, -0.36, 0.48)))
     turn('neck', (1, 0, 0), -22)
     turn('head', (1, 0, 0), -28)
     turn('head', (0, 0, 1), -10)
@@ -325,11 +327,15 @@ SHOTS = {
 }
 
 
-def render(name, version=1):
+VERSIONS = {'attitude': 2, 'landing': 2, 'stance': 1}   # current approved take of each pose
+
+
+def render(name, version=None):
+    version = version or VERSIONS[name]
     fn, kw = SHOTS[name]
     fn()
     return shoot(os.path.join(RENDERS, f'player_pose_{name}_v{version}.png'), **kw)
 
 
-def render_all(version=1):
+def render_all(version=None):
     return [render(n, version) for n in SHOTS]

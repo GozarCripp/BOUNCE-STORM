@@ -62,8 +62,11 @@ Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: 
   - [x] Outfit: white crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats, aqua sun visor (approved 2026-12-21 with blonde `#F2C25C` hair and fair `#F4D2B8` skin; `art/renders/player_outfit_v1.png`)
   - [x] Rig 1: Rigify rig fitted to her joints (with ponytail chain); preview meshes bound and a test pose that deforms cleanly (`art/blender/build_player_rig.py`, `art/renders/player_rig_test_v1.png`; inner-thigh weights crease slightly, fix on the game mesh in Rig 4)
   - [x] Rig 2: clean deform skeleton driven by the Rigify controls, made by our own script (no GameRig): `PlayerSkeleton`, 60 bones (budget), Unity HumanBodyBones names, forearm twist bones (upper-arm twist left to Unity's Humanoid twist setting), 4-bone ponytail, breast bones; `art/renders/player_rig_test_v2.png`
-  - [x] Rig 3: three power-pose renders (`player_pose_attitude_v1`, `_landing_v1`, `_stance_v1`), built by `art/blender/build_player_poses.py`
-  - [ ] Rig 4: game mesh at <= 8k triangles and <= 4 materials (real fingers), skinned to the deform skeleton; FBX into `unity/Assets/_Game/Art/Characters/`
+  - [x] Rig 3: three power-pose renders (`player_pose_attitude_v2`, `_landing_v2`, `_stance_v1`; stance "literally perfect", hip throw and raised arm per David 2026-12-21), built by `art/blender/build_player_poses.py`
+  - [ ] Rig 4a: game mesh: one body mesh at <= 8k triangles and <= 4 materials, with real fingers (thumb + 4), clean loops at elbows, knees and hips
+  - [ ] Rig 4b: skin the game mesh to `PlayerSkeleton` (fix the inner-thigh crease), re-render the three poses on it
+  - [ ] Rig 4c: FBX export into `unity/Assets/_Game/Art/Characters/` (Humanoid-ready, bone names checked)
+  - [ ] Chin: give her a slightly stronger chin and jaw for slow-mo close-ups (David 2026-12-21: too small to matter on the phone, visible in the slow-mos)
 - [ ] Jiggle and hair physics bones (toned down, cute)
 - [ ] Enemies: saucer, flamingo, beach-ball turret
 - [ ] Boss 1 model
