@@ -52,10 +52,14 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [ ] Ponytail audit focused on mobile (waiting for a phone): per-frame allocations, shader and post-processing cost (keep bloom on mobile?), slow paths; 3:4 tablets see less of the field ahead (width is locked) and the BOMB button covers more of it; the AI-assistant package's shaders end up in the build; the sky shader's pow() warning; David picks the fixes
 
 ## Phase 4 — Art (Blender, toon-shaded, cute anime)
-Starts after Phase 5 (David, 2026-12-09: one Claude session at a time on his laptop). An art bible draft from an earlier session is in `art/ART_BIBLE.md`, untracked and waiting for David's OK.
+Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: `art/ART_BIBLE.md`; posing and rigging: `reports/Dramatic character posing in Blender.md`.
 
-- [ ] Art bible: palette, proportions, toon shading rules
-- [ ] Player character model + rig
+- [x] Art bible: palette, proportions, toon shading rules (`art/ART_BIBLE.md`, approved 2026-12-21)
+- [ ] Player character model + rig, split into steps David approves with renders (source `art/blender/player.blend`, built by scripts in `art/blender/`):
+  - [ ] Body blockout: ~6 heads tall, athletic, T-pose; toon renders front / side / back next to a head-height scale
+  - [ ] Head and hair: face, texture eyes, high whip ponytail
+  - [ ] Outfit: white crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats, aqua sun visor
+  - [ ] Rig: Rigify for posing + clean deform skeleton for Unity Humanoid; one power-pose render; FBX into `unity/Assets/_Game/Art/Characters/`
 - [ ] Jiggle and hair physics bones (toned down, cute)
 - [ ] Enemies: saucer, flamingo, beach-ball turret
 - [ ] Boss 1 model
