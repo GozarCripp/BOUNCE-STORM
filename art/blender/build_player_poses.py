@@ -49,6 +49,17 @@ def turn(bone, axis, deg):
     _apply(bone, Matrix.Rotation(math.radians(deg), 4, Vector(axis).normalized()))
 
 
+def point(ctrl, measured, direction):
+    """Rotate control `ctrl` so that bone `measured` (which it drives) points along a world direction."""
+    upd()
+    pb = rig().pose.bones[measured]
+    cur = (pb.tail - pb.head).normalized()
+    want = Vector(direction).normalized()
+    ang = cur.angle(want)
+    if ang > 1e-4:
+        turn(ctrl, cur.cross(want), math.degrees(ang))
+
+
 def twist(bone, deg):
     """Rotate about the bone's own length."""
     upd()
@@ -268,7 +279,12 @@ def pose_landing():
     move('torso', (0.0, 0.06, -0.50))
     move('foot_ik.L', (0.06, -0.30, 0.0))
     move('foot_ik.R', (-0.04, 0.30, 0.06))
-    turn('foot_ik.R', (1, 0, 0), -55)
+    # kneeling foot: toes tucked under, ball of the foot on the sand, heel up behind
+    point('foot_ik.R', 'ORG-foot.R', (0.0, -0.25, -1.0))
+    point('toe_ik.R', 'ORG-toe.R', (0.0, -1.0, -0.05))
+    upd()
+    ball = rig().pose.bones['ORG-toe.R'].head.z
+    move('foot_ik.R', (0.0, 0.0, 0.028 - ball))
     turn('torso', (1, 0, 0), 26)
     turn('chest', (1, 0, 0), 6)
     turn('chest', (0, 0, 1), -14)
@@ -327,7 +343,7 @@ SHOTS = {
 }
 
 
-VERSIONS = {'attitude': 2, 'landing': 2, 'stance': 1}   # current approved take of each pose
+VERSIONS = {'attitude': 2, 'landing': 3, 'stance': 1}   # current approved take of each pose
 
 
 def render(name, version=None):
