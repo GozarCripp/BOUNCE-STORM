@@ -30,13 +30,16 @@ def load(name):
 
 
 # ---------------------------------------------------------------- head shape
+CHIN = 1.5      # 0 = the original soft V jaw; 1.5 = firmer jaw and a defined chin for slow-mo close-ups (David 2026-12-21)
+
+
 def head_point(u):
     """Unit-sphere point -> anime head surface, head-local (relative to CENTER)."""
     x, y, z = u.x * RX, u.y * RY, u.z * RZ
     zn = u.z
-    if zn < 0.15:                                      # V-ish jaw, soft
+    if zn < 0.15:                                      # V-ish jaw; CHIN keeps it a little wider
         t = (0.15 - zn) / 1.15
-        x *= 1.0 - 0.38 * t ** 1.3
+        x *= 1.0 - (0.38 - 0.08 * CHIN) * t ** 1.3
         y *= 1.0 - 0.22 * t
         if y < 0:
             y -= 0.012 * t
@@ -46,6 +49,10 @@ def head_point(u):
         y *= 0.92
         g = math.exp(-((x / 0.010) ** 2 + ((z + 0.040) / 0.016) ** 2))
         y -= 0.006 * g                                 # small nose
+        if CHIN:                                       # chin: front of the lower face forward and down
+            g = math.exp(-((x / 0.024) ** 2 + ((z + 0.118) / 0.026) ** 2))
+            y -= 0.008 * CHIN * g
+            z -= 0.006 * CHIN * g
     return Vector((x, y, z))
 
 
