@@ -5,6 +5,12 @@ namespace BounceStorm.Gameplay
 {
     public enum EnemyType { Saucer = 0, Flamingo = 1, BeachBallTurret = 2 }
 
+    // How a saucer moves (balance pass: camping in the middle was too safe).
+    //   Drift   the browser's: straight down, swaying sideways.
+    //   Cross   flies straight across the screen from one side, at a fixed height.
+    //   Swoop   dives in from one side in a U, lowest at the middle, and leaves the other side.
+    public enum EnemyPath { Drift = 0, Cross = 1, Swoop = 2 }
+
     // One enemy, ported 1:1 from the browser version. Movement and firing run in
     // browser units (game pixels, 60 fps frames) and are mapped to the world each
     // frame, so the numbers below can be checked against index.html directly.
@@ -42,6 +48,15 @@ namespace BounceStorm.Gameplay
 
         // Browser state
         float _x, _y, _x0, _t, _f, _a, _amp, _ph, _flash;
+        EnemyPath _path;
+        float _vx, _y0, _depth;          // Cross and Swoop: side speed (px/frame), top and dip of the U
+
+        public EnemyPath Path => _path;
+        public Vector2 BrowserPosition => new Vector2(_x, _y);
+
+        const float CrossSpeed = 2.6f;   // px/frame: crosses the screen in about 3.5 s
+        const float SwoopSpeed = 3f;
+        const float SideMargin = 90f;    // starts and ends this far past the screen edge
         Action<Enemy> _release;
 
         void Awake()
@@ -52,8 +67,17 @@ namespace BounceStorm.Gameplay
         }
 
         // x, y in browser game pixels (0..480, 0..720; negative y is above the playfield).
-        public void Launch(float x, float y, float amp, Action<Enemy> release)
+        public void Launch(float x, float y, float amp, Action<Enemy> release) =>
+            Launch(x, y, amp, release, EnemyPath.Drift, 0, 0f);
+
+        // Cross: y is the height it flies at. Swoop: y is the top of the U, depth how far it dips.
+        // dir: +1 enters from the left and flies right, -1 the other way. x is where it starts.
+        public void Launch(float x, float y, float amp, Action<Enemy> release, EnemyPath path, int dir, float depth = 0f)
         {
+            _path = Type == EnemyType.Saucer ? path : EnemyPath.Drift;
+            _vx = _path == EnemyPath.Cross ? CrossSpeed * dir : _path == EnemyPath.Swoop ? SwoopSpeed * dir : 0f;
+            _y0 = y;
+            _depth = depth;
             var s = TypeStats[(int)Type];
             Target.MaxHealth = s.Hp;
             Target.Radius = s.Radius * Playfield.UnitsPerGamePixel;
@@ -83,9 +107,8 @@ namespace BounceStorm.Gameplay
             switch (Type)
             {
                 case EnemyType.Saucer:
-                    _y += 2.1f * dt;
-                    _x = _x0 + Mathf.Sin(_t * 0.05f + _ph) * _amp;
-                    if (_f >= 90f / d.FireRateNow && _y > 0f && _y < 500f) { _f = 0f; Fire(1, 0f, 3.2f, 0); }
+                    MoveSaucer(dt);
+                    if (_f >= 90f / d.FireRateNow && SaucerMayFire()) { _f = 0f; Fire(1, 0f, 3.2f, 0); }
                     break;
                 case EnemyType.Flamingo:
                     _y += (_y < 200f ? 1.3f : 0.6f) * dt;
@@ -120,9 +143,53 @@ namespace BounceStorm.Gameplay
 
             // Leave once off the bottom, or once a turret has flown back up past the top.
             // (Browser: H + 40; a 9:16 screen shows a little more at the bottom, so wait longer.)
-            if (_y > Playfield.GameHeight + 130f || (_y < -60f && _t > 30f))
+            if (_y > Playfield.GameHeight + 130f || (_y < -60f && _t > 30f) || PastFarSide())
                 Release();
         }
+
+        void MoveSaucer(float dt)
+        {
+            switch (_path)
+            {
+                case EnemyPath.Drift:
+                    _y += 2.1f * dt;
+                    _x = _x0 + Mathf.Sin(_t * 0.05f + _ph) * _amp;
+                    break;
+                case EnemyPath.Cross:
+                    _x0 += _vx * dt;
+                    _x = _x0;
+                    _y = _y0 + Mathf.Sin(_t * 0.08f + _ph) * 6f;          // a little bob
+                    break;
+                case EnemyPath.Swoop:
+                    _x0 += _vx * dt;
+                    _x = _x0;
+                    _y = _y0 + _depth * Mathf.Sin(Mathf.PI * SwoopProgress());
+                    break;
+            }
+        }
+
+        // Browser saucers stop firing below y = 500. Side waves fly down beside her on purpose,
+        // so they keep firing there, but never point-blank (within NoFireNearHer px sideways).
+        const float NoFireNearHer = 90f;
+        bool SaucerMayFire()
+        {
+            if (_y <= 0f || _x <= 0f || _x >= Playfield.GameWidth) return false;
+            if (_path == EnemyPath.Drift || _y < 500f) return _y < 500f;
+            var hb = PlayerHitbox.Instance;
+            if (hb == null) return true;
+            float herX = (hb.transform.position.x + Playfield.Width * 0.5f) / Playfield.UnitsPerGamePixel;
+            return Mathf.Abs(_x - herX) > NoFireNearHer;
+        }
+
+        // 0 at the screen edge it enters by, 1 at the far edge.
+        float SwoopProgress()
+        {
+            float u = _x / Playfield.GameWidth;
+            return Mathf.Clamp01(_vx > 0f ? u : 1f - u);
+        }
+
+        bool PastFarSide() =>
+            (_vx > 0f && _x > Playfield.GameWidth + SideMargin) || (_vx < 0f && _x < -SideMargin);
 
         // Aimed shots: n bullets centred on the player, `step` radians apart. Half the volleys
         // aim part of the way to where she's heading (Difficulty.LeadShare), the rest straight

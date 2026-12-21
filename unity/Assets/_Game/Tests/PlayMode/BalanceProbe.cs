@@ -14,27 +14,32 @@ namespace BounceStorm.Tests
     //   Wiggler  wiggles side to side and never looks at anything.
     //   Camper   stays near the bottom centre but steps away from bullets and enemies it
     //            sees coming (a casual player). If it survives the waves, they're too easy.
-    // Grazes per second (bullets passing close) show how busy it gets around her.
+    // Grazes per second (bullets passing close) show how busy it gets around her, and the
+    // camper's average distance from the bottom centre shows how far the waves push it out.
+    // The camper runs twice: with the browser's waves (SideWaves off) and with the new mix.
     // Explicit: run it by name when tuning; it takes a minute or two.
     [Explicit("Balance measurement, run by hand")]
     public class BalanceProbe
     {
         const string StagePath = "Assets/_Game/Scenes/Stage.unity";
-        const int Runs = 6;
+        const int Runs = 10;
         const float Speedup = 3f;
         static float WavesSeconds => 1700f / Playfield.FrameRate;   // StageDirector.BossAfterFrames
 
         [UnityTest]
-        public IEnumerator Wiggler_SecondsToFirstHit() => Measure("Wiggler", Wiggle);
+        public IEnumerator Wiggler_SecondsToFirstHit() => Measure("Wiggler", Wiggle, true);
 
         [UnityTest]
-        public IEnumerator Camper_SecondsToFirstHit() => Measure("Camper", Dodge);
+        public IEnumerator Camper_BrowserWaves() => Measure("Camper, browser waves", Dodge, false);
+
+        [UnityTest]
+        public IEnumerator Camper_SideWaves() => Measure("Camper, side waves", Dodge, true);
 
         delegate Vector3 Bot(Vector3 her, Vector3 home, float t, float dt);
 
-        IEnumerator Measure(string name, Bot bot)
+        IEnumerator Measure(string name, Bot bot, bool sideWaves)
         {
-            float sum = 0f; int untouched = 0, grazes = 0; float played = 0f;
+            float sum = 0f; int untouched = 0, grazes = 0; float played = 0f, pushed = 0f;
             for (int run = 0; run < Runs; run++)
             {
 #if UNITY_EDITOR
@@ -44,6 +49,7 @@ namespace BounceStorm.Tests
                 yield return null;
                 Random.InitState(1000 + run);
                 Difficulty.Set(false, 1);
+                Object.FindAnyObjectByType<WaveSpawner>().SideWaves = sideWaves;
                 var hitbox = PlayerHitbox.Instance;
                 var player = hitbox.Player;
                 bool hit = false;
@@ -59,6 +65,7 @@ namespace BounceStorm.Tests
                     float dt = Time.deltaTime;
                     t += dt;
                     player.transform.position = player.ClampToView(bot(player.transform.position, home, t, dt));
+                    pushed += (player.transform.position - home).magnitude * dt;
                     yield return null;
                 }
                 Time.timeScale = 1f;
@@ -67,7 +74,8 @@ namespace BounceStorm.Tests
                 if (!hit) untouched++;
                 Debug.Log($"[BalanceProbe] {name} run {run}: {(hit ? $"hit after {t:F1} s" : $"no hit in {WavesSeconds:F0} s of waves")}, {runGrazes} grazes");
             }
-            string summary = $"{name}: mean {sum / Runs:F1} s to first hit, {untouched}/{Runs} runs untouched, {grazes / played:F2} grazes per second";
+            string summary = $"{name}: mean {sum / Runs:F1} s to first hit, {untouched}/{Runs} runs untouched, " +
+                             $"{grazes / played:F2} grazes per second, {pushed / played:F1} units from the middle on average";
             Debug.Log("[BalanceProbe] " + summary);
             Assert.Pass(summary);
         }
