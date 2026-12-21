@@ -2,7 +2,7 @@
 # Run inside Blender: ns = {'__file__': r"...\build_player_head.py"}; exec(open(ns['__file__']).read(), ns); ns['build']()
 # Face features are a painted texture (art/textures/player_face.png) projected from the front, so expressions
 # can later be texture swaps. Hair = a scalp cap + tapered strand clumps (bangs, side locks, high whip ponytail).
-# Colours: GAME_DESIGN.md cast (hair #5B2C1C, eyes #3A7BD5, skin #E3A97C, scrunchie aqua #1FD6F0).
+# Colours: GAME_DESIGN.md cast (blonde hair #F2C25C, eyes #3A7BD5, skin #F4D2B8, scrunchie aqua #1FD6F0).
 import bpy, bmesh, math, os
 import numpy as np
 from mathutils import Vector, Matrix
@@ -16,7 +16,7 @@ HU = 0.27
 CZ = 1.62 - HU * 0.47                 # head centre height
 RX, RY, RZ = HU * 0.36, HU * 0.42, HU * 0.50
 CENTER = Vector((0, 0.005, CZ))
-SKIN, HAIR, EYE, AQUA = '#E3A97C', '#5B2C1C', '#3A7BD5', '#1FD6F0'
+SKIN, HAIR, EYE, AQUA = '#F4D2B8', '#F2C25C', '#3A7BD5', '#1FD6F0'
 
 # face texture frame (head-local metres): x -0.1..0.1, z -0.14..0.14
 FX, FZ = 0.10, 0.14
@@ -142,7 +142,7 @@ def paint_face(path):
         brow_z = ez + 0.033 - 9.0 * bx ** 2 - 0.10 * (0.035 - np.abs(X))
         thick = 0.0017 * (1 - np.clip(dx / 0.02, -1, 1) * 0.4)
         brow = soft(np.abs(Z - brow_z) - thick) * (np.abs(bx) < 0.0165)
-        put(brow, rgb('#3E1E12'))
+        put(brow, rgb('#B07A2E'))
         # cheek blush
         put(np.clip(1 - np.sqrt(((X - 0.046 * side) / 0.013) ** 2 + ((Z + 0.044) / 0.0065) ** 2), 0, 1),
             rgb('#F28C8C'), 0.35)

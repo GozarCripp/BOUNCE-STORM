@@ -26,7 +26,7 @@ A cute anime vertical shoot-'em-up set at the beach, for Android and iOS. Inspir
 - Art rules in detail: `art/ART_BIBLE.md`. Reference images David chose are kept locally in `art/reference/` (never committed); we take principles from them, never a character's design or a real person's likeness.
 
 ## Cast (original characters, concept pitches approved 2026-12-09)
-- **Player:** cheerful, fearless rookie; compact sprinter build. Dark-brown high ponytail with a long whip. White sport crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats. Signature: aqua sun visor. Rides a hoverboard.
+- **Player:** cheerful, fearless rookie; compact sprinter build. Golden-blonde `#F2C25C` high ponytail with a long whip; fair skin `#F4D2B8`. White sport crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats. Signature: aqua sun visor. Rides a hoverboard.
 - **Boss 1, Admiral Aqua-Zeta:** smug pop-idol fleet commander. Huge drill twin tails make a wide silhouette. White racerback one-piece with pink `#FF2D95` hearts, short navy admiral coat on the shoulders, gold epaulettes. Signature: admiral cap with a heart badge.
 - **Boss 2, Captain Coco-Bomba:** laid-back powerhouse who laughs while firing; tallest and most muscular, deep skin, black hip-length hair like a cape. Green `#7CFF4F` and black striped rash-guard crop top and board shorts, orange sarong at one hip. Signature: coconut-shell bandolier.
 - **Boss 3, Lady Lifeguard 9000:** deadpan, by-the-book rescue android; tall vertical silhouette, red hair in one sleek high tail, seam lines on the limbs. Yellow `#FFE14D` high-neck one-piece with a white chest band and hip panels, red float pack. Signature: glowing visor-shades and an oversized whistle.

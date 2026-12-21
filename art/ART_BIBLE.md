@@ -59,7 +59,7 @@ Every character must read on both the day (light blue) and night (dark violet) w
 ## 6. Cast (from the browser version, original characters)
 | Character | Hair | Eyes | Skin | Swimsuit | Pattern |
 |---|---|---|---|---|---|
-| **Player** | dark brown `#5B2C1C`, ponytail | blue `#3A7BD5` | `#E3A97C` | aqua `#1FD6F0` | dots |
+| **Player** | golden blonde `#F2C25C`, ponytail | blue `#3A7BD5` | `#F4D2B8` | aqua `#1FD6F0` | dots |
 | **Boss 1 — Admiral Aqua-Zeta** | blonde `#F2E3A6`, twin tails | `#3AA0D5` | `#F0C3A0` | pink `#FF2D95`, ring `#FF7AC8` | hearts |
 | **Boss 2 — Captain Coco-Bomba** | black `#1C1420`, long | brown `#5A3A1A` | `#B97A52` | green `#7CFF4F`, ring `#FFE14D` | stripes |
 | **Boss 3 — Lady Lifeguard 9000** | red `#B5421F`, long | green `#2F9A5A` | `#E8B490` | yellow `#FFE14D`, ring `#52F2FF` | solid |
@@ -87,7 +87,7 @@ Style principles:
 7. **Swimwear rules:** sporty cuts (crop tops, racerbacks, one-pieces, shorts, skorts), full-coverage bottoms; trims, stripes and patterns carry the glamour.
 
 Concept pitches (original; approved by David 2026-12-09, also in GAME_DESIGN.md):
-- **Player:** cheerful, fearless rookie; compact sprinter build. Dark-brown high ponytail with a long whip. White sport crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats. Signature: aqua sun visor.
+- **Player:** cheerful, fearless rookie; compact sprinter build. Golden-blonde `#F2C25C` high ponytail with a long whip; fair skin `#F4D2B8`. White sport crop top and shorts with aqua `#1FD6F0` dots, navy trim, aqua wrist floats. Signature: aqua sun visor.
 - **Admiral Aqua-Zeta:** smug pop-idol fleet commander. Huge drill twin tails make a wide silhouette. White racerback one-piece with pink `#FF2D95` hearts, short navy admiral coat on the shoulders, gold epaulettes. Signature: admiral cap with a heart badge.
 - **Captain Coco-Bomba:** laid-back powerhouse who laughs while firing; tallest and most muscular, deep skin, black hip-length hair like a cape. Green `#7CFF4F`/black striped rash-guard crop top and board shorts, orange sarong at one hip. Signature: coconut-shell bandolier.
 - **Lady Lifeguard 9000:** deadpan, by-the-book rescue android; tall vertical silhouette, red hair in one sleek high tail, seam lines on the limbs. Yellow `#FFE14D` high-neck one-piece with white chest band and hip panels, red float pack. Signature: glowing visor-shades and an oversized whistle.
