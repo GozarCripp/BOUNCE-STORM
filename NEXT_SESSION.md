@@ -19,7 +19,7 @@ Read `CLAUDE.md`, `GAME_DESIGN.md` and `TODO.md` first; this file only says wher
 5. **Patent flag from the posing research:** PopCap holds a patent on zooming in on the ball with slow motion near the last target (Peggle's finale). Before we ship a "zoom + slow-mo on the final hit" finisher, David should get that checked. Our boss-kill slow-mo replay is different in kind, but don't copy that exact mechanic.
 
 ## Next steps, in order
-1. Balance 1 and 2 are done. **Balance 3** (waves from behind) only if David still finds camping easy after playing; otherwise skip it. Art work for Phase 4 runs in its own session: see TODO Phase 4.
+1. The balance pass is done: David played Balance 2 and says it "plays very well", so Balance 3 is skipped. Only the phone balance check remains (waits for a phone). Art work for Phase 4 runs in its own session: see TODO Phase 4.
 2. Phase 3's phone items still wait for a phone.
 3. For Phase 4 character work: follow the posing report. Suggested pipeline from it: MPFB (CC0) or hand-made base → Rigify → GameRig (GPL) for a clean Unity Humanoid skeleton → UniVRM SpringBone (MIT) for hair/jiggle in Unity. Verify each tool's licence and current version before relying on it. Test on one character first: GameRig export with hair/skirt chains through Unity 6 Humanoid, UniVRM compiling on our Unity 6 version (one user reported errors), stepped "on twos" clips surviving Unity's keyframe compression.
 

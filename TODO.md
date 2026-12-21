@@ -33,7 +33,7 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
     - Done 2026-12-10: half the aimed volleys lead her (all of them leading made a wiggle *safer*: shots went where she'd turned away from); `Difficulty.Heat` ramps fire (+60%, Easy +30%) and wave rate (+40%, Easy +20%) up to the boss. Probe after: the camper is still untouched 6/6, and only 0.06 bullets a second even pass near her. Aim isn't the problem: almost no fire reaches the bottom centre, so Balance 2 is the real fix.
   - [x] Balance 2: new wave shapes: lines that cross from the sides, enemies that sweep down the centre
     - Done 2026-12-21: **crossers** (a saucer line flying straight across low down, beside her) and **swoopers** (a chain diving in a U down to her row; Easy stays above her). Side saucers keep firing low down but never within 90 px of her. New mix: line 20%, column 10%, flamingo 15%, turret 10%, crossers 25%, swoopers 20%; `WaveSpawner.SideWaves` off gives the browser mix back. Probe, camper over 10 runs, browser waves → new: hit 0/10 → 2/10, grazes 0.05 → 0.13 per second, pushed from the middle 2.3 → 5.1 units. Deliberately not tuned until the instant-reflex bot dies (that would be too hard for people): David judges on the phone.
-  - [ ] Balance 3 (only if the probe and David still find it easy): waves from behind, with a warning first
+  - [x] ~~Balance 3 (only if the probe and David still find it easy): waves from behind, with a warning first~~ Not needed: David's play-test after Balance 2 (2026-12-21): "plays very well". Revisit only if the phone check says otherwise.
   - [ ] Balance check on the phone (waiting for a phone)
 
 ## Phase 2 — Port the look
