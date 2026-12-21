@@ -654,3 +654,133 @@ def build():
     obs = list(col().objects)
     mats = sorted({s.material.name for o in obs for s in o.material_slots})
     return {'tris': {o.name: tris(o) for o in obs}, 'total': sum(tris(o) for o in obs), 'materials': mats}
+
+
+# ---------------------------------------------------------------- Rig 4b: skin the game mesh to PlayerSkeleton
+MAX_INFLUENCES = 4                                       # Unity's default skin weights setting
+
+
+def set_weights(ob, per_vert, limit=MAX_INFLUENCES):
+    """per_vert: list of {group: weight}. Keeps the strongest `limit`, normalises, writes vertex groups."""
+    ob.vertex_groups.clear()
+    groups = {}
+    for i, w in enumerate(per_vert):
+        top = sorted(w.items(), key=lambda kv: -kv[1])[:limit]
+        tot = sum(x for _, x in top) or 1.0
+        for n, x in top:
+            if x / tot > 1e-4:
+                g = groups.get(n) or groups.setdefault(n, ob.vertex_groups.new(name=n))
+                g.add([i], x / tot, 'REPLACE')
+    return len(groups)
+
+
+def read_weights(ob):
+    idx = {g.index: g.name for g in ob.vertex_groups}
+    return [{idx[g.group]: g.weight for g in v.groups if g.weight > 0} for v in ob.data.vertices]
+
+
+def transfer_weights(src, dst, skip=('ARMATURE', 'SOLIDIFY', 'SUBSURF')):
+    """Interpolate src's skeleton weights onto dst at the nearest point of src's rest surface."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils.interpolate import poly_3d_calc
+    me = rest_mesh(src, skip=skip)
+    assert len(me.vertices) == len(src.data.vertices), 'modifiers changed the topology'
+    srcw = read_weights(src)
+    tree = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices for p in me.polygons])
+    polys = [list(p.vertices) for p in me.polygons]
+    cos = [v.co.copy() for v in me.vertices]
+    bpy.data.meshes.remove(me)
+    out = []
+    for v in dst.data.vertices:
+        p = dst.matrix_world @ v.co
+        loc, _, fi, _ = tree.find_nearest(p)
+        vids = polys[fi]
+        bary = poly_3d_calc([cos[k] for k in vids], loc)
+        w = {}
+        for k, b in zip(vids, bary):
+            for n, x in srcw[k].items():
+                w[n] = w.get(n, 0.0) + x * b
+        out.append(w)
+    return set_weights(dst, out)
+
+
+def rigid_weights(ob, bone):
+    return set_weights(ob, [{bone: 1.0}] * len(ob.data.vertices))
+
+
+def auto_weights(ob, skel):
+    """Heat weights from the skeleton (used for the hands, an isolated mesh with clean finger tubes)."""
+    ob.vertex_groups.clear()
+    activate(skel)
+    ob.select_set(True)
+    skel.select_set(True)
+    bpy.context.view_layer.objects.active = skel
+    bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+    w = read_weights(ob)
+    return set_weights(ob, w)
+
+
+def bind_to(ob, skel):
+    mw = ob.matrix_world.copy()
+    ob.parent = skel
+    ob.matrix_world = mw
+    md = ob.modifiers.get('Armature') or ob.modifiers.new('Armature', 'ARMATURE')
+    md.object = skel
+    ob.modifiers.move(list(ob.modifiers).index(md), 0)
+
+
+def skin():
+    skel = bpy.data.objects['PlayerSkeleton']
+    O = bpy.data.objects
+    R = {'__file__': os.path.join(HERE, 'build_player_rig.py')}
+    exec(open(R['__file__'], encoding='utf-8').read(), R)
+    rep = {}
+    for dst, src in (('Game_Body', 'PlayerBlockout_Fused'), ('Game_Outfit', 'PlayerBlockout_Fused'),
+                     ('Game_Head', 'Player_Head'), ('Game_Float.L', 'Player_Float.L'),
+                     ('Game_Float.R', 'Player_Float.R')):
+        rep[dst] = transfer_weights(O[src], O[dst])
+    for side in ('L', 'R'):
+        rep[f'Game_Hand.{side}'] = auto_weights(O[f'Game_Hand.{side}'], skel)
+    R['fix_hair_weights'](skel, hair='Game_Hair')
+    rep['Game_Hair'] = len(O['Game_Hair'].vertex_groups)
+    for n in ('Game_Visor', 'Game_Scrunchie'):
+        rep[n] = rigid_weights(O[n], 'Head')
+    for o in col().objects:
+        bind_to(o, skel)
+    # every vertex weighted?
+    rep['unweighted'] = {o.name: sum(1 for v in o.data.vertices if not v.groups) for o in col().objects}
+    return rep
+
+
+PREVIEW = ['PlayerBlockout_Fused', 'Player_Head', 'Player_Hair', 'Player_Top', 'Player_Shorts',
+           'Player_Float.L', 'Player_Float.R', 'Player_Visor', 'Player_Scrunchie']
+
+
+def show_game(on=True, outline=0.004):
+    """Render the game mesh (with render-only outline shells) instead of the preview mesh, or switch back."""
+    P = pick_ns()
+    om = bpy.data.materials.get('PREVIEW_Outline') or P['outline_mat']()
+    for n in PREVIEW:
+        bpy.data.objects[n].hide_render = on
+    for o in col().objects:
+        md = o.modifiers.get('PREVIEW_Outline')
+        if on and md is None:
+            o.data.materials.append(om)
+            md = o.modifiers.new('PREVIEW_Outline', 'SOLIDIFY')
+            md.thickness, md.offset, md.use_flip_normals, md.material_offset = outline, 1, True, 10
+        elif not on and md is not None:
+            o.modifiers.remove(md)
+            o.data.materials.pop()
+        o.hide_render = not on
+
+
+def render_poses(version=1):
+    PZ = {'__file__': os.path.join(HERE, 'build_player_poses.py')}
+    exec(open(PZ['__file__'], encoding='utf-8').read(), PZ)
+    show_game(True)
+    try:
+        out = [PZ['render'](n, version=version, tag='_game') for n in PZ['SHOTS']]
+    finally:
+        show_game(False)
+        PZ['reset']()
+    return out

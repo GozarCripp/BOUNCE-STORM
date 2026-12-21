@@ -346,11 +346,11 @@ SHOTS = {
 VERSIONS = {'attitude': 2, 'landing': 3, 'stance': 1}   # current approved take of each pose
 
 
-def render(name, version=None):
+def render(name, version=None, tag=''):
     version = version or VERSIONS[name]
     fn, kw = SHOTS[name]
     fn()
-    return shoot(os.path.join(RENDERS, f'player_pose_{name}_v{version}.png'), **kw)
+    return shoot(os.path.join(RENDERS, f'player_pose_{name}{tag}_v{version}.png'), **kw)
 
 
 def render_all(version=None):

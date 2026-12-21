@@ -39,6 +39,23 @@ J['thumb.01.L'] = ((0.650, -0.016, 1.246), (0.676, -0.032, 1.243))
 J['thumb.02.L'] = ((0.676, -0.032, 1.243), (0.698, -0.042, 1.241))
 J['thumb.03.L'] = ((0.698, -0.042, 1.241), (0.716, -0.048, 1.240))
 
+
+def fit_fingers_to_game_hand():
+    """Rig 4b: palms and fingers follow the game mesh's real hand (FINGERS in build_player_game.py)."""
+    G = {'__file__': os.path.join(HERE, 'build_player_game.py')}
+    exec(open(G['__file__'], encoding='utf-8').read(), G)
+    for i, f in enumerate(('f_index', 'f_middle', 'f_ring', 'f_pinky'), 1):
+        pts, _ = G['FINGERS'][f]
+        J[f'palm.0{i}.L'] = ((0.640, pts[0][1], 1.250), pts[0])
+        for k in range(3):
+            J[f'{f}.0{k + 1}.L'] = (pts[k], pts[k + 1])
+    pts, _ = G['FINGERS']['thumb']
+    for k in range(3):
+        J[f'thumb.0{k + 1}.L'] = (pts[k], pts[k + 1])
+
+
+fit_fingers_to_game_hand()
+
 HEAD_C = Vector((0, 0.005, 1.62 - 0.27 * 0.47))
 PONYTAIL = [Vector(p) + HEAD_C for p in ((0, 0.082, 0.112), (0, 0.18, 0.11), (0.004, 0.25, 0.0),
                                          (0.03, 0.272, -0.14), (0.07, 0.255, -0.26), (0.115, 0.205, -0.35))]
@@ -382,3 +399,31 @@ def fix_hair_weights(skel=None, hair='Player_Hair', reach=0.08):
             if x > 0:
                 groups[n].add([v.index], x / tot, 'REPLACE')
     return {'ponytail_verts': n_tail, 'total': len(ob.data.vertices)}
+
+
+def rebuild():
+    """Regenerate the whole rig chain after joints change: Rigify rig, preview binding, clean skeleton,
+    remapped weights, ponytail hair weights. The preview meshes are unbound first."""
+    if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    for name in MESHES:
+        ob = bpy.data.objects[name]
+        mw = ob.matrix_world.copy()
+        ob.parent = None
+        ob.matrix_world = mw
+        ob.vertex_groups.clear()
+        for md in list(ob.modifiers):
+            if md.type == 'ARMATURE':
+                ob.modifiers.remove(md)
+    for o in list(bpy.data.objects):
+        if o.name in ('PlayerSkeleton', 'PlayerRig') or o.name.startswith(('metarig', 'WGT-')):
+            bpy.data.objects.remove(o, do_unlink=True)
+    for c in list(bpy.data.collections):
+        if c.name.startswith('WGTS') and not c.objects:
+            bpy.data.collections.remove(c)
+    for a in list(bpy.data.armatures):
+        if a.users == 0:
+            bpy.data.armatures.remove(a)
+    r1 = build()
+    r2 = build_step2()
+    return {'rig': r1['bones'], 'deform': r1['deform'], 'skeleton': r2['bones'], 'hair': r2['meshes'].get('hair_ponytail_verts')}
