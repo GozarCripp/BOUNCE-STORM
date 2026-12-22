@@ -1,33 +1,79 @@
-# BOUNCE STORM — handoff for the next session (2026-12-10)
+# BOUNCE STORM — handoff for the next session (2026-12-22)
 
 Read `CLAUDE.md`, `GAME_DESIGN.md` and `TODO.md` first; this file only says where things stand right now.
+Two sessions have been running side by side: a **code** session (Unity gameplay, follows TODO) and an
+**art** session (Blender models in `art/`, then into Unity). Either can pick up from here.
 
-## Done in the last session
-- **Balance 2** (2026-12-21): crossers and swoopers join the wave mix (see TODO). Camping the middle now gets pushed 2.2x further out and sees 2.6x the close bullets; the dodging camper bot gets hit in 2/10 runs (0/10 before). `WaveSpawner.SideWaves` toggles back to the browser waves for comparison. 27/27 play-mode tests pass.
-- **Balance 1** (2026-12-10): leading aim on half the aimed volleys, and a stage "heat" ramp for fire and waves. New `BalanceProbe` play-mode test (explicit, run by name) measures camping: the dodging camper bot is still untouched 6/6 with only 0.06 grazes/s, so the next fix is wave shapes that reach the bottom centre. 24/24 tests pass.
-- **Power-up models in Unity** (2026-12-10): the `Pickups Manager` templates in `Stage.unity` now use the FBX models; slots remapped to `Toon_HotPink` / `Toon_White` / `Toon_Sunshine` / new `Toon_SunshineLight`. Capture: `art/renders/pickups_ingame_unity.png`. 22/22 play-mode tests pass. Phase 5 is complete.
-- **Power-up models** (P coin, gem, bomb item) built in Blender and exported as FBX into `unity/Assets/_Game/Art/Pickups/` (commit `64bfccb`). Rebuild with `art/blender/build_pickups.py`, re-export with `art/blender/export_pickups.py`. Renders in `art/renders/pickups_v2_*.png`. Not yet seen inside Unity.
-- **Design decisions** written into `GAME_DESIGN.md` (commit `a42d350`): strong, independent heroines; **5.5–6.5 heads, athletic** (mandatory); hair = main identity; pose-driven drama; four approved concept pitches (player + 3 bosses); costumes as a late feature; **free and open-source tools only** until paying is truly needed.
-- **Reference study** of David's 16 images: findings and pitches in `art/ART_BIBLE.md` §7. The images are in `art/reference/` (git-ignored: other people's work and photos of real people; never commit them).
-- **Deep research: posing humanoids in Blender** → `reports/Dramatic character posing in Blender.md` (notes in `research_notes/Dramatic character posing in Blender/`). Covers Rigify + free GameRig converter for Unity Humanoid, FBX settings, pose theory checklist, anime power-pose staging and camera numbers, Teen-safe framing house rules, Blender Pose Library and pose scripting, free references and their licences.
+## Where things stand
+- **Phases 0, 1, 2 and 5 are done.** Balance 2 "plays very well" (David), so Balance 3 was skipped.
+- **Phase 4 art is all modelled and in Unity:**
+  - **Player** (`art/blender/player.blend`): 1.62 m, 6 heads, athletic; blonde whip ponytail, aqua-dot crop top
+    and shorts; 7.8k tris, 3 materials, `PlayerSkeleton` (60 bones, Unity Humanoid names). `Player.fbx` and
+    `Player_Model.prefab` (spring bones on the ponytail and chest) are in `Art/Characters/Player/`.
+    **Not yet in the game:** swapping the ship for `Player_Model` is the code session's job, and it is the
+    only reason the Phase 4 "Player character" item is still unticked.
+  - **Enemies:** saucer, flamingo, beach-ball turret: FBXs swapped into their prefabs.
+  - **Boss 1, Admiral Aqua-Zeta** (`art/blender/boss1.blend`): the player's body and skeleton, drill twin
+    tails on spring bones, admiral coat, fat striped inner tube with twin turrets; 13.6k tris. `Boss1.fbx` is a
+    valid Humanoid; `Boss1_Model.prefab` (turret yaw pivots, resting arms, springs) sits in `Prefabs/Boss.prefab`
+    at the browser's size, with the placeholder kept switched off. Intro pose render:
+    `art/renders/boss1_intro_v1.png`.
+  - **Scenery** (`art/blender/scenery.blend`, `build_scenery.py`): 3 dune islands, palm, umbrella, towel, beach
+    ball, volleyball net, buoy with lamp, swim rings; FBXs in `Art/Scenery/` swapped into `Stage.unity` under
+    `Scenery` by `art/unity/swap_scenery.cs` (safe to rerun; refuses if the scene has unsaved changes).
+    `Scenery.cs` is unchanged.
+
+## For the code session
+1. **Pull before saving `Stage.unity`:** the art session changed the scenery in it (commit `529c0e0`).
+2. **Player in the game:** swap the ship for `Player_Model` (then tick the Phase 4 player item).
+3. **Boss stages 2 and 3 show Aqua-Zeta** until their own models exist (Phase 8): `Boss.prefab` is shared and
+   its tint arrays still point at the hidden placeholder, so she keeps her own textures. A per-stage model
+   swap in `Boss.cs` would fix it.
+4. **Nothing animates the characters yet:** both stand in a saved pose. Their Humanoid avatars are ready for
+   clips (idle bob, intro power pose, hit, defeat).
+5. **Palm fronds are ready to sway:** `Palm` > `Palm_Crown` > `Palm_Frond1-9`, each pivoting at the crown.
+   A small sway script would bring the islands to life.
+
+## For the art session (next, if David wants it before the phone arrives)
+- Phase 6 characters 2 and 3 (base body + head/hair + costume + palette, like the player), and the
+  character-select poses. Bosses 2 and 3 follow the Boss 1 steps (head, outfit, float, game mesh, skin,
+  pose + Unity) when Phase 8 comes.
+- Known small art issues: the boss coat's gold front trim is a little jagged on the game mesh, and her
+  hearts stretch slightly on her sides. A pink swim ring (`SwimRing_Pink.fbx`) is spare: the browser only
+  uses aqua and sunshine.
+
+## How the art pipeline runs
+- Blender through the MCP add-on: `ns = {'__file__': r'...\build_x.py'}; exec(open(...).read(), ns)`, then call
+  the step functions (each script's header lists them). Renders go to `art/renders/` for David's OK.
+- Unity through the `unity` CLI from `unity/`: `unity command script eval --project-path . --file <cs>`.
+  Scripts in `art/unity/` import FBXs and build or swap prefabs in **preview scenes** (renders too), so the
+  open scene is untouched unless a script says otherwise.
+- Gotchas: skinned meshes don't update in a preview-scene `cam.Render()`, so bake them (`BakeMesh()`, then place
+  the copy at the renderer's position and rotation at scale 1); nested FBX parts need Unity's
+  `bakeAxisConversion` (Blender's `bake_space_transform` breaks children); Unity's Humanoid auto-map skips
+  bones on a mesh without legs (map them by name, see `import_boss1.cs`).
+- Delete `art/blender/*.blend1` before committing; push with `timeout 600 git push` (the .blend files are big).
 
 ## Waiting on David
-1. **Art bible OK:** `art/ART_BIBLE.md` is a draft, deliberately **not committed**. Commit it (as part of the Phase 4 "Art bible" item) only after David says yes.
-2. **Slow-mo posing vs. rating:** David asked for "pin-up poses on the slo-mo". The design doc keeps Teen 12+ and "no camera close-ups on bodies", so it currently says dramatic power poses framed on face and whole pose. Changing that means changing the target rating: David's call.
-3. **Pickup feel in game:** hooked up. They read apart from the bullets (solid shapes with dark outlines vs. glowing blobs), but the outlines look thin and broken at phone size. Thicker outline on pickups only (a material variant, so enemies keep theirs)? David's call, best judged on the phone.
-4. David will review the generated assets and may suggest more pitches.
-5. **Patent flag from the posing research:** PopCap holds a patent on zooming in on the ball with slow motion near the last target (Peggle's finale). Before we ship a "zoom + slow-mo on the final hit" finisher, David should get that checked. Our boss-kill slow-mo replay is different in kind, but don't copy that exact mechanic.
+1. **The phone:** Phase 1's phone balance check and Phase 3's device test, 60 fps and mobile audit all wait on
+   an Android phone, and they come before Phase 6. Reminded 2026-12-22.
+2. **Slow-mo posing vs. rating:** David asked for "pin-up poses on the slo-mo"; the design keeps Teen 12+ with no
+   camera close-ups on bodies (dramatic power poses framed on face and whole pose). Changing it changes the
+   rating: David's call.
+3. **Pickup outlines** look thin at phone size: thicker on pickups only? Best judged on the phone.
+4. **Patent flag:** PopCap holds a patent on Peggle's zoom + slow-mo near the last target. Get it checked before
+   shipping any "zoom + slow-mo on the final hit" finisher; don't copy that exact mechanic.
 
-## Next steps, in order
-1. The balance pass is done: David played Balance 2 and says it "plays very well", so Balance 3 is skipped. Only the phone balance check remains (waits for a phone). Art work for Phase 4 runs in its own session: see TODO Phase 4.
-2. Phase 3's phone items still wait for a phone.
-3. For Phase 4 character work: follow the posing report. Suggested pipeline from it: MPFB (CC0) or hand-made base → Rigify → GameRig (GPL) for a clean Unity Humanoid skeleton → UniVRM SpringBone (MIT) for hair/jiggle in Unity. Verify each tool's licence and current version before relying on it. Test on one character first: GameRig export with hair/skirt chains through Unity 6 Humanoid, UniVRM compiling on our Unity 6 version (one user reported errors), stepped "on twos" clips surviving Unity's keyframe compression.
+## Rules that keep coming up
+- Never commit `art/reference/` (other people's images and photos of real people); no likeness of real people.
+- JoJo-style stances are a subtle nod: original poses only. Teen 12+, sporty full-coverage swimwear, never pin-up.
+- Free and open-source tools only; ask David before anything paid or public. Don't change `index.html`.
 
 ## Paste-ready prompt for the next session
 ```text
 Read CLAUDE.md, GAME_DESIGN.md, TODO.md and NEXT_SESSION.md first.
-Do the first unticked TODO item unless I name another.
-Drive Unity with the unity CLI as CLAUDE.md says (open the project with `unity open` if it isn't running). Blender is open with the MCP add-on if you need it.
-art/ART_BIBLE.md is still a draft waiting for my OK: don't commit it. Never commit art/reference/.
+Do the first unticked TODO item that doesn't wait on a phone, unless I name another.
+Drive Unity with the unity CLI as CLAUDE.md says (open the project with `unity projects open .` from unity/ if it isn't running). Blender is open with the MCP add-on if you need it.
+Never commit art/reference/. Pull before saving Stage.unity.
 When it works, tick it, commit as brandy and push, update NEXT_SESSION.md, then stop and report.
 ```
