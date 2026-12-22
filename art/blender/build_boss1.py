@@ -364,3 +364,279 @@ def turnaround(path, views=(0, 35, 90, 160), size=(560, 760)):
         if o:
             bpy.data.objects.remove(o)
     return r
+
+
+# ================================================================ step 1b: outfit
+# White racerback one-piece with pink hearts (sporty, full coverage: boy-leg cut, scoop front, racer straps),
+# a short navy admiral coat worn open on the shoulders with gold trim, and gold fringed epaulettes.
+# Garments are cut from the body surface like the player's (build_player_outfit.garment), so they fit and
+# can share the body's skin weights.
+NAVY_COAT = '#1F2A55'
+SPLIT_Y = -0.01                     # front (-Y) / back boundary through the torso
+
+
+def hearts_mat(name='Boss1_Suit', base_hex=WHITE, heart_hex=PINK, scale=22.0, size=4.0):
+    """Toon cloth with a grid of small upright hearts in object space (implicit heart curve per cell)."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    N, L = nt.nodes.new, nt.links.new
+
+    def math_(op, a, b=None):
+        n = N('ShaderNodeMath')
+        n.operation = op
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                L(v, n.inputs[i])
+        return n.outputs[0]
+
+    tc = N('ShaderNodeTexCoord')
+    sc_ = N('ShaderNodeVectorMath'); sc_.operation = 'SCALE'; sc_.inputs['Scale'].default_value = scale
+    L(tc.outputs['Object'], sc_.inputs[0])
+    fr = N('ShaderNodeVectorMath'); fr.operation = 'FRACTION'
+    L(sc_.outputs['Vector'], fr.inputs[0])
+    sep = N('ShaderNodeSeparateXYZ')
+    L(fr.outputs['Vector'], sep.inputs[0])
+    ux = math_('MULTIPLY', math_('SUBTRACT', sep.outputs['X'], 0.5), size)
+    vy = math_('ADD', math_('MULTIPLY', math_('SUBTRACT', sep.outputs['Z'], 0.5), size), 0.25)
+    x2 = math_('MULTIPLY', ux, ux)
+    y2 = math_('MULTIPLY', vy, vy)
+    a = math_('SUBTRACT', math_('ADD', x2, y2), 1.0)
+    a3 = math_('MULTIPLY', math_('MULTIPLY', a, a), a)
+    y3 = math_('MULTIPLY', y2, vy)
+    f = math_('SUBTRACT', a3, math_('MULTIPLY', x2, y3))
+    inside = math_('LESS_THAN', f, 0.0)
+    pick = N('ShaderNodeMix'); pick.data_type = 'RGBA'
+    pick.inputs['A'].default_value = PK['srgb'](base_hex)
+    pick.inputs['B'].default_value = PK['srgb'](heart_hex)
+    L(inside, pick.inputs['Factor'])
+    dif = N('ShaderNodeBsdfDiffuse')
+    s2r = N('ShaderNodeShaderToRGB')
+    ramp = N('ShaderNodeValToRGB')
+    ramp.color_ramp.interpolation = 'CONSTANT'
+    sh = PK['SHADOW']
+    e = ramp.color_ramp.elements
+    e[0].color = tuple(0.45 + 0.55 * sh[i] for i in range(3)) + (1,)
+    e[1].position, e[1].color = 0.3, (1, 1, 1, 1)
+    shade = N('ShaderNodeMix'); shade.data_type = 'RGBA'; shade.blend_type = 'MULTIPLY'
+    shade.inputs['Factor'].default_value = 1.0
+    em = N('ShaderNodeEmission')
+    out = N('ShaderNodeOutputMaterial')
+    L(dif.outputs[0], s2r.inputs[0]); L(s2r.outputs['Color'], ramp.inputs['Fac'])
+    L(pick.outputs['Result'], shade.inputs['A']); L(ramp.outputs['Color'], shade.inputs['B'])
+    L(shade.outputs['Result'], em.inputs['Color']); L(em.outputs[0], out.inputs['Surface'])
+    m.diffuse_color = PK['srgb'](base_hex)
+    return m
+
+
+def _plane_line(p0, p1, off, side):
+    """Bisect plane parallel to the 2D line p0->p1 (x, z), offset `off` along its normal, on one side (+1/-1 x)."""
+    d = Vector((p1[0] - p0[0], p1[1] - p0[1])).normalized()
+    n = Vector((d.y, -d.x))
+    co = Vector((p0[0], p0[1])) + n * off
+    return ((co.x * side, 0, co.y), (n.x * side, 0, n.y))
+
+
+def _seg_dist(px, pz, a, b):
+    ab = Vector((b[0] - a[0], b[1] - a[1]))
+    ap = Vector((px - a[0], pz - a[1]))
+    t = max(0.0, min(1.0, ap.dot(ab) / ab.length_squared))
+    return (ap - ab * t).length
+
+
+def swimsuit(body, mats):
+    O = load('build_player_outfit.py')
+    LEG, ARM, NECK, SHOULDER, BACK = 0.745, 1.17, 1.245, 1.335, 1.12
+    P1, P2 = (0.0, 1.165), (0.078, SHOULDER)        # racer strap from mid-back up to the shoulder top
+    SW = 0.021                                       # half strap width
+
+    def keep(c):
+        ax, z = abs(c.x), c.z
+        if z < LEG or z > SHOULDER:
+            return False
+        if z <= 0.98:
+            return ax <= 0.25
+        if z <= BACK:
+            return ax <= 0.16
+        if c.y < SPLIT_Y:                            # front: scoop neck + straps, like the player's top
+            if z <= ARM:
+                return ax <= 0.15
+            if z <= NECK:
+                return ax <= 0.125
+            return 0.050 <= ax <= 0.105
+        if z <= P1[1]:                               # back: centre column, then the racer straps
+            return ax <= SW
+        return _seg_dist(ax, z, P1, P2) <= SW
+
+    def trim(c):
+        if c.z < LEG + 0.016:
+            return True
+        if c.y < SPLIT_Y:
+            return c.z > NECK - 0.010
+        return c.z > BACK + 0.012
+
+    Z, X = O['Z'], O['X']
+    planes = [Z(LEG), Z(0.98), Z(BACK), Z(ARM), Z(NECK), Z(SHOULDER), Z(LEG + 0.016), Z(NECK - 0.010),
+              Z(BACK + 0.012), Z(P1[1])]
+    for s in (1, -1):
+        planes += [X(0.25 * s), X(0.16 * s), X(0.15 * s), X(0.125 * s), X(0.105 * s), X(0.050 * s), X(SW * s),
+                   _plane_line(P1, P2, SW, s), _plane_line(P1, P2, -SW, s)]
+
+    def chest(co):
+        return abs(co.x) < 0.125 and co.y < 0.0 and 1.05 < co.z < NECK - 0.012
+
+    ob = O['garment'](body, 'Boss1_Suit', planes, keep, trim, 0.0045, mats, smooth=(chest, 40))
+    return ob
+
+
+def coat(body, mats):
+    """Short navy coat worn open: cropped at the waist, sleeves to mid upper arm, gold trim on every edge."""
+    O = load('build_player_outfit.py')
+    HEM, TOP, CUFF, OPEN, NECKR = 1.04, 1.37, 0.33, 0.095, 0.072
+    T = 0.016
+
+    def keep(c):
+        ax, z = abs(c.x), c.z
+        if z < HEM or z > TOP or ax > CUFF:
+            return False
+        if ax < NECKR and z > 1.30:                  # neck hole
+            return False
+        if c.y < SPLIT_Y and ax < OPEN:              # open front
+            return False
+        return True
+
+    def trim(c):
+        ax = abs(c.x)
+        return (c.z < HEM + T or ax > CUFF - T or (c.y < SPLIT_Y and ax < OPEN + T) or
+                (ax < NECKR + T and c.z > 1.29))
+
+    Z, X = O['Z'], O['X']
+    planes = [Z(HEM), Z(TOP), Z(HEM + T), Z(1.30), Z(1.29)]
+    for s in (1, -1):
+        planes += [X(CUFF * s), X((CUFF - T) * s), X(OPEN * s), X((OPEN + T) * s), X(NECKR * s), X((NECKR + T) * s)]
+
+    def drape(co):                                   # fabric spans the chest instead of hugging it
+        return co.y < SPLIT_Y and 1.05 < co.z < 1.28 and abs(co.x) < 0.17
+
+    ob = O['garment'](body, 'Boss1_Coat', planes, keep, trim, 0.020, mats, smooth=(drape, 30))
+    ob.modifiers['Thickness'].thickness = 0.007
+    return ob
+
+
+def epaulettes(body, m_gold, m_out):
+    """Gold shoulder boards with a fringe of short cords along the outer edge."""
+    from mathutils.bvhtree import BVHTree
+    O = load('build_player_outfit.py')
+    ref = O['body_bmesh'](body)
+    tree = BVHTree.FromBMesh(ref)
+    obs = []
+    for s, side in ((1, 'L'), (-1, 'R')):
+        hit = tree.ray_cast(Vector((0.20 * s, 0.01, 1.6)), Vector((0, 0, -1)))
+        top = hit[0] + Vector((0, 0, 0.026))         # above the coat
+        nrm = hit[1]
+        bm = bmesh.new()
+        tilt = Matrix.Rotation(math.atan2(-nrm.x, nrm.z), 4, 'Y')
+        pad = bmesh.new()
+        bmesh.ops.create_uvsphere(pad, u_segments=16, v_segments=6, radius=1.0)
+        bmesh.ops.transform(pad, matrix=tilt @ Matrix.Diagonal((0.075, 0.055, 0.012, 1)), verts=pad.verts)
+        me = bpy.data.meshes.new('t'); pad.to_mesh(me); pad.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+        for i in range(9):                            # fringe hangs off the outer edge
+            a = math.radians(-60 + 15 * i)
+            p = tilt @ Vector((0.070 * math.cos(a), 0.052 * math.sin(a), 0))
+            c = bmesh.new()
+            bmesh.ops.create_cone(c, cap_ends=True, segments=6, radius1=0.006, radius2=0.006, depth=0.04)
+            bmesh.ops.transform(c, matrix=Matrix.Translation(p + Vector((0.006, 0, -0.022))), verts=c.verts)
+            me = bpy.data.meshes.new('t'); c.to_mesh(me); c.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+        if s < 0:                                     # mirror the fringe side for the right shoulder
+            bmesh.ops.scale(bm, vec=(-1, 1, 1), verts=bm.verts)
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        for f in bm.faces:
+            f.smooth = True
+        me = bpy.data.meshes.new('Boss1_Epaulette.' + side)
+        bm.to_mesh(me); bm.free()
+        me.materials.append(m_gold); me.materials.append(m_out)
+        ob = bpy.data.objects.new('Boss1_Epaulette.' + side, me)
+        bpy.context.scene.collection.objects.link(ob)
+        ob.location = top
+        H['outline'](ob, 0.003)
+        obs.append(ob)
+    ref.free()
+    return obs
+
+
+def build_outfit():
+    for o in list(bpy.data.objects):
+        if o.name.startswith(('Boss1_Suit', 'Boss1_Coat', 'Boss1_Epaulette')):
+            m = o.data
+            bpy.data.objects.remove(o)
+            bpy.data.meshes.remove(m)
+    out = PK['outline_mat']()
+    body = bpy.data.objects['Boss1_Body']
+    pink, navy, gold = mat('Pink', PINK), mat('Navy', NAVY_COAT), mat('Gold', GOLD)
+    parts = [swimsuit(body, [hearts_mat(), pink, out]), coat(body, [navy, gold, out])]
+    parts += epaulettes(body, gold, out)
+    root = bpy.data.objects['Boss1']
+    for o in parts:
+        o.parent = root
+        o.matrix_parent_inverse = root.matrix_world.inverted()
+    tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
+    return {o.name: tri(o) for o in parts}
+
+
+def figure_sheet(path, views=(0, 35, 90, 180), size=(520, 900), tmp_dir=None):
+    """Full-figure toon renders around her (degrees, 0 = front), side by side in one PNG."""
+    sc = bpy.context.scene
+    root = bpy.data.objects['Boss1']
+    for n in ('FigCam', 'FigSun'):
+        o = bpy.data.objects.get(n)
+        if o:
+            bpy.data.objects.remove(o)
+    cam = bpy.data.objects.new('FigCam', bpy.data.cameras.new('FigCam'))
+    sc.collection.objects.link(cam)
+    cam.data.type, cam.data.ortho_scale = 'ORTHO', 2.05
+    cam.location, cam.rotation_euler = (0, -6, 0.98), (math.radians(90), 0, 0)
+    sun = bpy.data.objects.new('FigSun', bpy.data.lights.new('FigSun', 'SUN'))
+    sc.collection.objects.link(sun)
+    sun.data.energy, sun.data.angle = 4, 0.0
+    sun.rotation_euler = (math.radians(55), 0, math.radians(-30))
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new('World')
+    sc.world.use_nodes = True
+    bg = sc.world.node_tree.nodes.get('Background')
+    if bg:
+        bg.inputs[0].default_value = PK['srgb']('#9FD8EF')
+    sc.camera = cam
+    sc.render.engine = 'BLENDER_EEVEE'
+    sc.view_settings.view_transform = 'Standard'
+    sc.render.resolution_x, sc.render.resolution_y = size
+    sc.render.film_transparent = False
+    tmp_dir = tmp_dir or os.path.dirname(path)
+    tiles = []
+    rot0 = root.rotation_euler.z
+    try:
+        for i, deg in enumerate(views):
+            root.rotation_euler.z = rot0 + math.radians(deg)
+            tmp = os.path.join(tmp_dir, f'_fig_{i}.png')
+            sc.render.filepath = tmp
+            bpy.ops.render.render(write_still=True)
+            im = bpy.data.images.load(tmp, check_existing=False)
+            tiles.append(np.array(im.pixels[:], dtype=np.float32).reshape(size[1], size[0], 4))
+            bpy.data.images.remove(im)
+            os.remove(tmp)
+    finally:
+        root.rotation_euler.z = rot0
+    sheet = np.concatenate(tiles, axis=1)
+    out = bpy.data.images.new('fig_sheet', sheet.shape[1], sheet.shape[0], alpha=True)
+    out.pixels.foreach_set(sheet.ravel())
+    out.filepath_raw, out.file_format = path, 'PNG'
+    out.save()
+    bpy.data.images.remove(out)
+    for o in (cam, sun):
+        bpy.data.objects.remove(o)
+    return path
