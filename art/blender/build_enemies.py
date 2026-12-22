@@ -1,0 +1,247 @@
+# Builds the enemies in art/blender/enemies.blend: saucer drone (flamingo float and beach-ball turret to come).
+# Run inside Blender: ns = {'__file__': r'...\build_enemies.py'}; exec(open(ns['__file__'], encoding='utf-8').read(), ns)
+#   ns['saucer']()          build (or rebuild) the saucer
+#   ns['render'](path)      toon preview: game camera + 3/4 hero view, side by side
+#   ns['export']('Saucer')  FBX into unity/Assets/_Game/Art/Enemies/
+# Rules (art/ART_BIBLE.md): enemy <= 1.5k tris, flat colours, 1 unit = 1 m, origin at centre.
+# Sizes follow the browser version (index.html mkEnemy), which the Unity placeholders copy 1:1.
+# The side facing the player is +Y in Blender (-Z in Unity, where enemies fly in from +Z).
+# Preview: one toon material per colour slot. Export: the slot colours become a linear vertex-colour
+# attribute and every face shares one material, so Unity draws each enemy with Toon_VertexColour.
+import math
+import os
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+OUT_DIR = os.path.join(ROOT, 'unity', 'Assets', '_Game', 'Art', 'Enemies')
+
+_pk = {'__file__': os.path.join(HERE, 'build_pickups.py')}
+exec(open(_pk['__file__'], encoding='utf-8').read(), _pk)
+srgb, toon_mat, outline_mat, lathe, finish = (_pk[n] for n in ('srgb', 'toon_mat', 'outline_mat', 'lathe', 'finish'))
+
+# palette (art bible + the browser saucer)
+HULL = '#2C2350'      # dark violet metal
+DECK = '#8A5CFF'      # violet accent
+RIM = '#FF3D8B'       # hero pink neon band
+DOME = '#FF5FA8'      # candy pink glass
+CHROME = '#DFE6F0'
+EYE_W = '#FFFFFF'
+EYE_P = '#1B1036'     # outline violet
+BULB_A = '#52F2FF'
+BULB_B = '#FFE14D'
+
+
+def mats(*hexes):
+    return [toon_mat('Enemy_' + h.lstrip('#'), h) for h in hexes]
+
+
+def ellipsoid(bm, centre, radii, slot, u=10, v=6, rot=Matrix()):
+    s = bmesh.new()
+    bmesh.ops.create_uvsphere(s, u_segments=u, v_segments=v, radius=1.0)
+    m = Matrix.Translation(centre) @ rot @ Matrix.Diagonal((*radii, 1.0))
+    bmesh.ops.transform(s, matrix=m, verts=s.verts)
+    _merge(bm, s, slot)
+
+
+def disc(bm, centre, normal, rx, ry, depth, slot, n=14):
+    """Flat elliptical button (a thin lathe) facing `normal`."""
+    s = bmesh.new()
+    lathe(s, [(0, depth), (1, depth), (1, 0), (0, 0)], n)
+    up = Vector(normal).normalized()
+    rot = up.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    bmesh.ops.transform(s, matrix=Matrix.Translation(centre) @ rot @ Matrix.Diagonal((rx, ry, 1, 1)), verts=s.verts)
+    _merge(bm, s, slot)
+
+
+def _merge(bm, src, slot):
+    for f in src.faces:
+        f.material_index = slot
+    me = bpy.data.meshes.new('tmp')
+    src.to_mesh(me)
+    src.free()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+
+
+# ---------------------------------------------------------------- saucer
+SEGS = 24
+HULL_PROFILE = [            # (r, z), bottom pole to top pole; browser lathe with a neon band at the equator
+    (0.0, -0.65), (0.8, -0.55), (1.45, -0.27), (1.70, -0.10),
+    (1.80, -0.04), (1.80, 0.05), (1.72, 0.12),                 # pink band (rings 3..6)
+    (1.2, 0.30), (0.55, 0.42), (0.0, 0.45),
+]
+DOME_PROFILE = [(0.60, 0.33), (0.60, 0.46), (0.52, 0.63), (0.34, 0.76), (0.0, 0.81)]
+DOME_C, DOME_R, DOME_H = Vector((0, 0, 0.33)), 0.60, 0.48
+
+
+def dome_point(elev_deg, az_deg=90.0, lift=0.0):
+    """Point on the dome surface; az 90 = +Y (towards the player). Returns (point, normal)."""
+    e, a = math.radians(elev_deg), math.radians(az_deg)
+    d = Vector((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)))
+    p = DOME_C + Vector((d.x * DOME_R, d.y * DOME_R, d.z * DOME_H))
+    n = Vector((d.x / DOME_R, d.y / DOME_R, d.z / DOME_H)).normalized()
+    return p + n * lift, n
+
+
+def saucer():
+    M = mats(HULL, DECK, RIM, DOME, CHROME, EYE_W, EYE_P, BULB_A, BULB_B)
+    HULL_, DECK_, RIM_, DOME_, CHR_, EW, EP, BA, BB = range(len(M))
+
+    bm = bmesh.new()
+    # hull: dark belly, pink neon band, violet deck ring, dark top
+    band = {3: RIM_, 4: RIM_, 5: RIM_}
+    lathe(bm, HULL_PROFILE, SEGS, mat_of=lambda i, k: band.get(i, DECK_ if i == 6 else HULL_))
+    # dome, with a cute single eye looking at the player
+    lathe(bm, DOME_PROFILE, SEGS, twist=[0.5] * len(DOME_PROFILE), mat_of=lambda i, k: DOME_)
+    p, n = dome_point(34, lift=0.004)
+    disc(bm, p, n, 0.27, 0.21, 0.025, EW, n=16)
+    p, n = dome_point(33, lift=0.030)
+    disc(bm, p, n, 0.12, 0.14, 0.02, EP, n=12)
+    p, n = dome_point(42, az_deg=103, lift=0.052)
+    disc(bm, p, n, 0.045, 0.045, 0.01, EW, n=8)
+    # deck bulbs, alternating aqua and sunshine (read from the high game camera)
+    for k in range(6):
+        a = math.radians(30 + k * 60)
+        ellipsoid(bm, Vector((1.05 * math.cos(a), 1.05 * math.sin(a), 0.36)), (0.09, 0.09, 0.06),
+                  BA if k % 2 == 0 else BB, u=8, v=4)
+    # rotor mast
+    s = bmesh.new()
+    lathe(s, [(0.0, 0.78), (0.07, 0.78), (0.06, 0.86), (0.0, 0.86)], 8)
+    _merge(bm, s, CHR_)
+    body = finish('Saucer', bm, M, (0, 0, 0), crease_deg=35)
+
+    # rotor: its own object so Unity can spin it (Enemy.Spinner), origin at the hub
+    rb = bmesh.new()
+    ellipsoid(rb, Vector((0, 0, 0)), (0.16, 0.16, 0.10), CHR_, u=10, v=5)
+    for i in range(3):
+        a = math.radians(30 + i * 120)          # at rest no blade covers the eye
+        rot = Matrix.Rotation(a, 4, 'Z')
+        ellipsoid(rb, rot @ Vector((0.70, 0, 0)), (0.62, 0.19, 0.035), CHR_, u=8, v=4, rot=rot)
+        ellipsoid(rb, rot @ Vector((1.33, 0, 0)), (0.13, 0.15, 0.045), RIM_, u=8, v=4, rot=rot)
+    rotor = finish('Saucer_Rotor', rb, M, (0, 0, 0.90), crease_deg=35)
+    rotor.parent = body
+    return {'saucer_tris': tris(body), 'rotor_tris': tris(rotor), 'total': tris(body) + tris(rotor)}
+
+
+def tris(ob):
+    return sum(len(p.vertices) - 2 for p in ob.data.polygons)
+
+
+# ---------------------------------------------------------------- preview render
+def render(path, name='Saucer', size=(900, 700), bg='#9FD8EF'):
+    """Toon preview: the game's high camera (left) and a 3/4 hero view (right), composited side by side."""
+    import numpy as np
+    sc = bpy.context.scene
+    target = bpy.data.objects[name]
+    for o in list(bpy.data.objects):
+        if o.name.startswith('Prev'):
+            bpy.data.objects.remove(o)
+    for o in bpy.data.objects:
+        top = o
+        while top.parent:
+            top = top.parent
+        o.hide_render = top != target
+    cam = bpy.data.objects.new('PrevCam', bpy.data.cameras.new('PrevCam'))
+    sun = bpy.data.objects.new('PrevSun', bpy.data.lights.new('PrevSun', 'SUN'))
+    for o in (cam, sun):
+        sc.collection.objects.link(o)
+    sun.data.energy, sun.data.angle = 4, 0.0
+    sun.rotation_euler = (math.radians(45), 0, math.radians(150))
+    sc.camera = cam
+    cam.data.lens = 60
+    sc.render.engine = 'BLENDER_EEVEE'
+    sc.render.resolution_x, sc.render.resolution_y = size
+    sc.render.film_transparent = False
+    sc.view_settings.view_transform = 'Standard'
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new('World')
+    sc.world.use_nodes = True
+    sc.world.node_tree.nodes['Background'].inputs[0].default_value = srgb(bg)
+    sc.world.node_tree.nodes['Background'].inputs[1].default_value = 1.0
+    tiles = []
+    tmp = os.path.join(os.path.dirname(path), '_tile.png')
+    for pos in ((0, 7.5, 9.0), (6.5, 6.0, 2.4)):      # game camera (high, from the player's side); hero 3/4
+        cam.location = pos
+        d = Vector((0, 0, 0.1)) - Vector(pos)
+        cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = tmp
+        bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(tmp, check_existing=False)
+        tiles.append(np.array(im.pixels[:], dtype=np.float32).reshape(size[1], size[0], 4))
+        bpy.data.images.remove(im)
+    os.remove(tmp)
+    sheet = np.concatenate(tiles, axis=1)
+    out = bpy.data.images.new('sheet', sheet.shape[1], sheet.shape[0], alpha=True)
+    out.pixels.foreach_set(sheet.ravel())
+    out.filepath_raw, out.file_format = path, 'PNG'
+    out.save()
+    bpy.data.images.remove(out)
+    for o in (cam, sun):
+        bpy.data.objects.remove(o)
+    for o in bpy.data.objects:
+        o.hide_render = False
+    return path
+
+
+# ---------------------------------------------------------------- export
+def _flat_copy(src, mat):
+    """Mesh copy with slot colours baked into a linear 'Col' attribute and one material."""
+    me = src.data.copy()
+    cols = [m.diffuse_color[:] if m else (1, 1, 1, 1) for m in me.materials]   # toon_mat stores linear base here
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+    for poly in me.polygons:
+        c = cols[poly.material_index]
+        for li in poly.loop_indices:
+            attr.data[li].color = c
+    me.materials.clear()
+    me.materials.append(mat)
+    for poly in me.polygons:
+        poly.material_index = 0
+    ob = bpy.data.objects.new(src.name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.matrix_world = src.matrix_world
+    return ob
+
+
+def export(name='Saucer'):
+    os.makedirs(OUT_DIR, exist_ok=True)
+    mat = bpy.data.materials.get('Enemy_VertexColour') or bpy.data.materials.new('Enemy_VertexColour')
+    root = bpy.data.objects[name]
+    parts = [root] + [c for c in root.children_recursive if c.type == 'MESH']
+    saved = {o: o.name for o in parts}
+    for o in parts:
+        o.name = o.name + '_src'
+    copies = {}
+    try:
+        for o in parts:
+            copies[o] = _flat_copy(o, mat)
+            copies[o].name = saved[o]
+        for o, c in copies.items():
+            if o.parent in copies:
+                c.parent = copies[o.parent]
+                c.matrix_parent_inverse = Matrix()
+                c.location = o.location
+        bpy.ops.object.select_all(action='DESELECT')
+        for c in copies.values():
+            c.select_set(True)
+        bpy.context.view_layer.objects.active = copies[root]
+        path = os.path.join(OUT_DIR, name + '.fbx')
+        bpy.ops.export_scene.fbx(
+            filepath=path, use_selection=True, object_types={'MESH'},
+            apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL',
+            axis_forward='-Z', axis_up='Y', bake_space_transform=True,
+            use_mesh_modifiers=False, mesh_smooth_type='FACE', use_tspace=False,
+            colors_type='LINEAR', add_leaf_bones=False, bake_anim=False, path_mode='STRIP')
+        result = {'fbx': path, 'tris': sum(tris(c) for c in copies.values()), 'objects': [c.name for c in copies.values()]}
+    finally:
+        for c in copies.values():
+            me = c.data
+            bpy.data.objects.remove(c)
+            bpy.data.meshes.remove(me)
+        for o, n in saved.items():
+            o.name = n
+    return result
