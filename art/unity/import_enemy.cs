@@ -5,9 +5,9 @@ using UnityEngine;
 using UnityEditor;
 using System.Linq;
 
-const string NAME = "Saucer";
-const string PREFAB = "Assets/_Game/Prefabs/Enemies/Saucer.prefab";
-const string SPINNER = "Saucer_Rotor";   // child that Enemy.Spinner turns; null if none
+const string NAME = "Flamingo";
+const string PREFAB = "Assets/_Game/Prefabs/Enemies/Flamingo.prefab";
+const string SPINNER = null;   // child that Enemy.Spinner turns (Saucer: "Saucer_Rotor"); null if none
 string fbx = $"Assets/_Game/Art/Enemies/{NAME}.fbx";
 
 AssetDatabase.Refresh();
@@ -42,7 +42,7 @@ try
     var b = vis.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, c) => { a.Encapsulate(c); return a; });
     report = $"spinner={enemy.Spinner?.name} meshes={meshes.Length} tris={meshes.Sum(m => m.sharedMesh.triangles.Length / 3)} " +
              $"colors={meshes.All(m => m.sharedMesh.colors.Length > 0)} mats=[{string.Join(",", vis.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Select(m => m.name).Distinct())}] " +
-             $"bounds={b.size.ToString("F2")} spinnerPos={enemy.Spinner?.localPosition.ToString("F2")} visRot={vis.transform.GetChild(0).localEulerAngles}";
+             $"bounds={b.size.ToString("F2")} spinnerPos={enemy.Spinner?.localPosition.ToString("F2")} visRot={(vis.transform.childCount > 0 ? vis.transform.GetChild(0).localEulerAngles : vis.transform.localEulerAngles)}";
 }
 finally { PrefabUtility.UnloadPrefabContents(root); }
 report

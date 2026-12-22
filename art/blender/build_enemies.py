@@ -1,4 +1,4 @@
-# Builds the enemies in art/blender/enemies.blend: saucer drone (flamingo float and beach-ball turret to come).
+# Builds the enemies in art/blender/enemies.blend: saucer drone, flamingo float (beach-ball turret to come).
 # Run inside Blender: ns = {'__file__': r'...\build_enemies.py'}; exec(open(ns['__file__'], encoding='utf-8').read(), ns)
 #   ns['saucer']()          build (or rebuild) the saucer
 #   ns['render'](path)      toon preview: game camera + 3/4 hero view, side by side
@@ -127,12 +127,107 @@ def saucer():
     return {'saucer_tris': tris(body), 'rotor_tris': tris(rotor), 'total': tris(body) + tris(rotor)}
 
 
+# ---------------------------------------------------------------- shared shapes
+def torus(bm, R, r, nu, nv, z, mat_of):
+    """Ring around Z at height z. mat_of(i_around, j_tube) -> slot."""
+    rings = []
+    for i in range(nu):
+        a = 2 * math.pi * i / nu
+        c, s_ = math.cos(a), math.sin(a)
+        rings.append([bm.verts.new(((R + r * math.cos(2 * math.pi * j / nv)) * c,
+                                    (R + r * math.cos(2 * math.pi * j / nv)) * s_,
+                                    z + r * math.sin(2 * math.pi * j / nv))) for j in range(nv)])
+    for i in range(nu):
+        A, B = rings[i], rings[(i + 1) % nu]
+        for j in range(nv):
+            j2 = (j + 1) % nv
+            f = bm.faces.new((A[j], B[j], B[j2], A[j2]))
+            f.material_index = mat_of(i, j)
+
+
+def _catmull(pts, t):
+    n = len(pts) - 1
+    x = min(t * n, n - 1e-6)
+    i = int(x)
+    u = x - i
+    p0, p1, p2, p3 = (Vector(pts[max(0, min(n, k))]) for k in (i - 1, i, i + 1, i + 2))
+    return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3)
+
+
+def tube(bm, pts, radius, seg, sides, slot_of):
+    """Closed tube along a Catmull-Rom curve. radius(t), slot_of(t) with t in 0..1 along the curve."""
+    cs = [_catmull(pts, i / seg) for i in range(seg + 1)]
+    rings = []
+    side = None
+    for i, c in enumerate(cs):
+        tan = (cs[min(i + 1, seg)] - cs[max(i - 1, 0)]).normalized()
+        if side is None:                                   # first frame: side axis = X (curves here lie in YZ)
+            side = Vector((1, 0, 0)) - tan * tan.x
+        else:                                              # parallel transport: no twist along the curve
+            side = side - tan * side.dot(tan)
+        side.normalize()
+        nrm = side.cross(tan).normalized()
+        r = radius(i / seg)
+        rings.append([bm.verts.new(c + (side * math.cos(2 * math.pi * k / sides) + nrm * math.sin(2 * math.pi * k / sides)) * r)
+                      for k in range(sides)])
+    for i in range(seg):
+        A, B = rings[i], rings[i + 1]
+        for k in range(sides):
+            k2 = (k + 1) % sides
+            f = bm.faces.new((A[k], A[k2], B[k2], B[k]))
+            f.material_index = slot_of((i + 0.5) / seg)
+    for ring, c, t in ((rings[0], cs[0], 0.0), (rings[-1], cs[-1], 1.0)):    # pole caps
+        pole = bm.verts.new(c)
+        for k in range(sides):
+            f = bm.faces.new((ring[k], ring[(k + 1) % sides], pole))
+            f.material_index = slot_of(t)
+
+
+# ---------------------------------------------------------------- flamingo float
+# Browser mkEnemy(1), three.js (x, y, z) -> Blender (x, z, y): head and beak face the player (+Y).
+FL_PINK = '#FF6FB1'
+FL_WHITE = '#FFFFFF'
+FL_BEAK = '#FFF3E0'
+FL_DARK = '#1B1036'
+FL_BLUSH = '#FF3D8B'
+FL_STRIPE = '#FF3D8B'   # deeper hero pink, so the body reads apart from the ring
+
+
+def flamingo():
+    M = mats(FL_PINK, FL_WHITE, FL_BEAK, FL_DARK, FL_BLUSH, FL_STRIPE)
+    PINK, WHITE, BEAK, DARK, BLUSH, STRIPE = range(len(M))
+    bm = bmesh.new()
+    # float ring: 12 pink and 12 white stripes
+    torus(bm, 2.1, 0.6, 24, 6, -0.5, lambda i, j: STRIPE if i % 2 == 0 else WHITE)
+    # body, folded wings, tail
+    ellipsoid(bm, Vector((0, -0.2, 0.35)), (1.25, 1.7, 0.95), PINK, u=12, v=7)
+    for k in (-1, 1):
+        rot = Matrix.Rotation(-k * 0.5, 4, 'Y')
+        ellipsoid(bm, Vector((k * 1.05, -0.3, 0.55)), (0.35, 1.2, 0.55), PINK, u=8, v=5, rot=rot)
+    tube(bm, [(0, -1.5, 0.6), (0, -2.05, 1.0), (0, -2.3, 1.3)], lambda t: 0.45 * (1 - t) + 0.05, 4, 6, lambda t: PINK)
+    # neck, head
+    tube(bm, [(0, 1.1, 0.8), (0, 1.6, 1.8), (0, 0.9, 2.7), (0, 1.0, 3.5), (0, 1.5, 3.85)],
+         lambda t: 0.42 - 0.18 * t, 12, 7, lambda t: PINK)
+    ellipsoid(bm, Vector((0, 1.55, 3.85)), (0.5, 0.55, 0.46), PINK, u=10, v=6)
+    # beak: cream, dark tip
+    tube(bm, [(0, 1.9, 3.85), (0, 2.45, 3.65), (0, 2.62, 3.3), (0, 2.55, 3.08)],
+         lambda t: 0.21 * (1 - t) + 0.04, 6, 6, lambda t: DARK if t > 0.72 else BEAK)
+    # big anime eyes with a highlight, and blush
+    for k in (-1, 1):
+        ellipsoid(bm, Vector((k * 0.38, 1.70, 4.00)), (0.16, 0.14, 0.18), WHITE, u=8, v=5)
+        ellipsoid(bm, Vector((k * 0.42, 1.80, 4.00)), (0.085, 0.06, 0.11), DARK, u=6, v=4)
+        ellipsoid(bm, Vector((k * 0.40, 1.85, 4.06)), (0.03, 0.02, 0.03), WHITE, u=6, v=3)
+        disc(bm, Vector((k * 0.36, 1.86, 3.73)), (k * 0.35, 1, -0.1), 0.11, 0.07, 0.01, BLUSH, n=10)
+    ob = finish('Flamingo', bm, M, (0, 0, 0), crease_deg=65)      # soft inflatable: smooth across segments
+    return {'tris': tris(ob)}
+
+
 def tris(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
 
 
 # ---------------------------------------------------------------- preview render
-def render(path, name='Saucer', size=(900, 700), bg='#9FD8EF'):
+def render(path, name='Saucer', size=(900, 700), bg='#9FD8EF', scale=1.0, aim_z=0.1):
     """Toon preview: the game's high camera (left) and a 3/4 hero view (right), composited side by side."""
     import numpy as np
     sc = bpy.context.scene
@@ -165,8 +260,8 @@ def render(path, name='Saucer', size=(900, 700), bg='#9FD8EF'):
     tiles = []
     tmp = os.path.join(os.path.dirname(path), '_tile.png')
     for pos in ((0, 7.5, 9.0), (6.5, 6.0, 2.4)):      # game camera (high, from the player's side); hero 3/4
-        cam.location = pos
-        d = Vector((0, 0, 0.1)) - Vector(pos)
+        cam.location = Vector(pos) * scale + Vector((0, 0, aim_z - 0.1))
+        d = Vector((0, 0, aim_z)) - cam.location
         cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = tmp
         bpy.ops.render.render(write_still=True)
