@@ -1,0 +1,404 @@
+# Builds the beach scenery in art/blender/scenery.blend: dune islands (step a), palms (b), props (c).
+# Run inside Blender: ns = {'__file__': r'...\build_scenery.py'}; exec(open(ns['__file__'], encoding='utf-8').read(), ns)
+#   ns['build_islands']()    the three islands of index.html (ISL), with grass, rocks, tufts and starfish
+#   ns['render'](path)       toon preview: the game's high camera + a low 3/4 view, side by side
+# Sizes are the browser's units (1 unit = 1 m), so Scenery.cs places them unchanged:
+#   browser x -> Blender x, browser z -> Blender -y, browser y -> Blender z.
+# The dune height is the browser's: h(x, z) = (sqrt(1 - (x/rx)^2 - (z/rz)^2))^1.3 * ht - 0.75 (isH),
+# so palms and props planted with that formula sit on the sand.
+# Colours go in a 'Col' corner attribute (sRGB hex -> linear) on one material: Unity draws them with
+# Toon_VertexColour, like the enemies. Faces carry flat colour zones (wet sand, dry sand, grass) for
+# the toon look; the browser blended them.
+import math
+import os
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector, noise
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+
+_pk = {'__file__': os.path.join(HERE, 'build_pickups.py')}
+exec(open(_pk['__file__'], encoding='utf-8').read(), _pk)
+srgb, outline_mat, SHADOW = _pk['srgb'], _pk['outline_mat'], _pk['SHADOW']
+
+# palette (art bible: sand #F2DEAE; candy-saturated, no muddy browns)
+SAND = '#F2DEAE'
+SAND_WET = '#D9B77E'     # the browser's wet band, lifted out of brown
+GRASS = '#5FD13A'
+GRASS_DARK = '#3FA62E'
+ROCK = '#9C93B8'         # lilac-grey stone, reads on day and night water
+ROCK_TOP = '#C2BBD8'
+STAR = '#FF7AC8'
+SHELL = '#FFF1E0'
+WATER = '#52C8FF'
+
+# index.html ISL: browser x, scroll phase, radii, height
+ISL = [dict(x=9.5, ph=0, rx=7.0, rz=10.5, ht=2.4),
+       dict(x=38.5, ph=75, rx=7.5, rz=10.0, ht=2.2),
+       dict(x=46.0, ph=37, rx=3.0, rz=3.6, ht=1.4)]
+
+
+def n01(x, y, seed=0.0):
+    """Smooth value noise in [0, 1] (the browser's vn2 stand-in)."""
+    return max(0.0, min(1.0, 0.5 + 0.5 * noise.noise(Vector((x, y, seed * 1.37)))))
+
+
+def isH(d, x, z):
+    """The browser's island height at browser (x, z): palms and props stand on this."""
+    q = max(0.0, 1 - (x / d['rx']) ** 2 - (z / d['rz']) ** 2)
+    return math.sqrt(q) ** 1.3 * d['ht'] - 0.75
+
+
+# ---------------------------------------------------------------- materials
+def vcol_mat(name='Scenery_VertexColour', edge=0.3):
+    """Preview toon material that reads the 'Col' attribute (the export keeps the name for Unity's remap)."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    dif = nt.nodes.new('ShaderNodeBsdfDiffuse')
+    s2r = nt.nodes.new('ShaderNodeShaderToRGB')
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.interpolation = 'CONSTANT'
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = 0.0, tuple(0.45 + 0.55 * SHADOW[i] for i in range(3)) + (1,)
+    e[1].position, e[1].color = edge, (1, 1, 1, 1)
+    col = nt.nodes.new('ShaderNodeVertexColor')
+    col.layer_name = 'Col'
+    mix = nt.nodes.new('ShaderNodeMix')
+    mix.data_type, mix.blend_type = 'RGBA', 'MULTIPLY'
+    mix.inputs['Factor'].default_value = 1.0
+    em = nt.nodes.new('ShaderNodeEmission')
+    nt.links.new(dif.outputs[0], s2r.inputs[0])
+    nt.links.new(s2r.outputs['Color'], ramp.inputs['Fac'])
+    nt.links.new(ramp.outputs['Color'], mix.inputs['A'])
+    nt.links.new(col.outputs['Color'], mix.inputs['B'])
+    nt.links.new(mix.outputs['Result'], em.inputs['Color'])
+    nt.links.new(em.outputs[0], out.inputs['Surface'])
+    return m
+
+
+def scenery_col():
+    c = bpy.data.collections.get('Scenery')
+    if c is None:
+        c = bpy.data.collections.new('Scenery')
+        bpy.context.scene.collection.children.link(c)
+    return c
+
+
+def finish(name, bm, face_hex, parent=None, loc=(0, 0, 0), outline=0.03, smooth_deg=35):
+    """bmesh -> object with per-face colours (face_hex: BMFace -> hex) in 'Col', one vcol material and a preview outline."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        lf = e.link_faces
+        e.smooth = len(lf) == 2 and lf[0].normal.angle(lf[1].normal, 0) < math.radians(smooth_deg)
+    old = bpy.data.objects.get(name)
+    if old:
+        for c in list(old.children_recursive):
+            bpy.data.objects.remove(c)
+        bpy.data.objects.remove(old)
+    me = bpy.data.meshes.new(name)
+    hexes = [face_hex[f] for f in bm.faces]
+    bm.to_mesh(me)
+    bm.free()
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+    for poly in me.polygons:
+        c = srgb(hexes[poly.index])
+        for li in poly.loop_indices:
+            attr.data[li].color = c
+    me.materials.append(vcol_mat())
+    me.materials.append(outline_mat())
+    ob = bpy.data.objects.new(name, me)
+    scenery_col().objects.link(ob)
+    ob.parent = parent
+    ob.location = loc
+    if outline:
+        md = ob.modifiers.new('PREVIEW_Outline', 'SOLIDIFY')
+        md.thickness, md.offset, md.use_flip_normals, md.material_offset = outline, 1, True, 1
+    return ob
+
+
+# ---------------------------------------------------------------- island body
+def island_body(d, seed, rings=13, segs=56, skirt=0.9):
+    """The browser's dune (islGeo): a squashed hemisphere with noisy height and rim, plus a skirt under
+    the waterline so waves never show a gap. Colour zones per face: wet band, dry sand, grass patches."""
+    rx, rz, ht = d['rx'], d['rz'], d['ht']
+    bm = bmesh.new()
+    rows = []
+    for j in range(rings + 1):               # j = 0 rim ... rings = top
+        y = j / rings                        # the browser's sphere height parameter
+        ring_r = math.sqrt(max(0.0, 1 - y * y))
+        row = []
+        n_seg = segs if j < rings else 1
+        for i in range(n_seg):
+            a = i / segs * math.tau
+            x, z = math.cos(a) * ring_r, math.sin(a) * ring_r
+            n = n01(x * 2.5 + seed, z * 2.5, seed) * 0.6 + n01(x * 6 + seed, z * 6 - seed, seed + 3) * 0.4
+            ny = y ** 1.3 * ht * (0.75 + 0.5 * n) - 0.7
+            e = 1 + (n - 0.5) * 0.14 * (1 - y)
+            row.append(bm.verts.new((x * rx * e, -z * rz * e, ny)))
+        rows.append(row)
+    skirt_row = [bm.verts.new((v.co.x * 1.04, v.co.y * 1.04, -0.7 - skirt)) for v in rows[0]]
+    faces = []
+    for i in range(segs):
+        i2 = (i + 1) % segs
+        faces.append(bm.faces.new((skirt_row[i], skirt_row[i2], rows[0][i2], rows[0][i])))
+    for j in range(rings - 1):
+        for i in range(segs):
+            i2 = (i + 1) % segs
+            faces.append(bm.faces.new((rows[j][i], rows[j][i2], rows[j + 1][i2], rows[j + 1][i])))
+    top = rows[rings][0]
+    for i in range(segs):
+        faces.append(bm.faces.new((rows[rings - 1][i], rows[rings - 1][(i + 1) % segs], top)))
+    bm.faces.ensure_lookup_table()
+    face_hex = {}
+    for f in bm.faces:
+        c = f.calc_center_median()
+        bx, bz = c.x / rx, -c.y / rz
+        face_hex[f] = SAND_WET if c.z < 0.14 else SAND     # wet ring shows just above the water
+    return bm, face_hex
+
+
+def grass_patch(bm, face_hex, body, centre, radius, seed, segs=28, rings=3):
+    """An organic grass patch laid 3 cm over the sand: wobbly outline, two greens (a darker rim)."""
+    cx, cy = centre
+    outline = []
+    for i in range(segs):
+        a = i / segs * math.tau
+        r = radius * (0.78 + 0.45 * n01(math.cos(a) * 1.3 + seed, math.sin(a) * 1.3, seed + 5))
+        outline.append((math.cos(a) * r, math.sin(a) * r))
+    centre_v = bm.verts.new((cx, cy, surface_z(body, cx, cy) + 0.03))
+    rows = []
+    for k in range(1, rings + 1):
+        t = k / rings
+        row = []
+        for ox, oy in outline:
+            x, y = cx + ox * t, cy + oy * t
+            row.append(bm.verts.new((x, y, surface_z(body, x, y) + 0.03)))
+        rows.append(row)
+    for i in range(segs):
+        f = bm.faces.new((centre_v, rows[0][i], rows[0][(i + 1) % segs]))
+        face_hex[f] = GRASS
+    for k in range(rings - 1):
+        for i in range(segs):
+            i2 = (i + 1) % segs
+            f = bm.faces.new((rows[k][i], rows[k + 1][i], rows[k + 1][i2], rows[k][i2]))
+            face_hex[f] = GRASS_DARK if k == rings - 2 else GRASS
+    return outline
+
+
+# Grass patches per island: browser (x, z) centre and radius; set around the palms, the props stay on sand
+GRASS_PATCHES = {0: [(-2.4, -3.6, 2.6), (2.8, 4.4, 2.3)],
+                 1: [(1.6, -4.2, 2.5), (-2.8, -1.8, 2.0)],
+                 2: [(0, 0, 1.25)]}
+
+
+def rock(name, seed, size, parent, loc, squash=0.7, rot=0.0):
+    """The browser's rock (noisy icosphere squashed to 0.7 high), faceted, two-tone: lighter tops."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    for v in bm.verts:
+        n = 0.8 + n01(v.co.x * 2 + 5 + seed, -v.co.y * 2 + v.co.z, seed) * 0.4
+        v.co = Vector((v.co.x * n, v.co.y * n, v.co.z * n * squash))
+    bmesh.ops.transform(bm, matrix=Matrix.Rotation(rot, 4, 'Z') @ Matrix.Diagonal((*size, 1)), verts=bm.verts)
+    bm.faces.ensure_lookup_table()
+    face_hex = {f: (ROCK_TOP if f.normal.z > 0.55 else ROCK) for f in bm.faces}
+    return finish(name, bm, face_hex, parent, loc, outline=0.025, smooth_deg=0)
+
+
+def tuft(bm, face_hex, at, seed, h=0.55):
+    """A grass tuft: five thin blades leaning out from a point."""
+    for k in range(5):
+        a = k / 5 * math.tau + seed
+        lean = 0.35 + 0.25 * n01(seed, k)
+        hh = h * (0.7 + 0.5 * n01(k, seed))
+        d = Vector((math.cos(a), math.sin(a), 0))
+        side = Vector((-d.y, d.x, 0)) * 0.06
+        base = Vector(at) + d * 0.05
+        tip = base + d * lean * hh + Vector((0, 0, hh))
+        vs = [bm.verts.new(base - side), bm.verts.new(base + side), bm.verts.new(tip)]
+        f = bm.faces.new(vs)
+        face_hex[f] = GRASS if k % 2 else GRASS_DARK
+
+
+def starfish(bm, face_hex, at, r, rot, hexc=STAR):
+    """Flat five-point star lying on the sand (a tiny raised pyramid so it reads in toon light)."""
+    c = bm.verts.new(Vector(at) + Vector((0, 0, 0.05)))
+    ring = []
+    for k in range(10):
+        a = rot + k / 10 * math.tau
+        rr = r if k % 2 == 0 else r * 0.42
+        ring.append(bm.verts.new(Vector(at) + Vector((math.cos(a) * rr, math.sin(a) * rr, 0.01))))
+    for k in range(10):
+        f = bm.faces.new((ring[k], ring[(k + 1) % 10], c))
+        face_hex[f] = hexc
+
+
+def shell(bm, face_hex, at, r, rot):
+    """Scallop shell: a low fan of ribs."""
+    c = bm.verts.new(Vector(at) + Vector((0, 0, 0.0)))
+    pts = []
+    for k in range(7):
+        a = rot - 0.9 + k / 6 * 1.8
+        rr = r * (1.0 if k % 2 == 0 else 0.92)
+        pts.append(bm.verts.new(Vector(at) + Vector((math.cos(a) * rr, math.sin(a) * rr, 0.06 * (1 - abs(k - 3) / 3) + 0.02))))
+    for k in range(6):
+        f = bm.faces.new((pts[k], pts[k + 1], c))
+        face_hex[f] = SHELL
+
+
+def surface_z(body, x, y):
+    """Height of the island body at Blender (x, y): ray down onto the mesh."""
+    from mathutils.bvhtree import BVHTree
+    deps = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(body, deps)
+    hit = tree.ray_cast(Vector((x, y, 50)), Vector((0, 0, -1)))
+    return hit[0].z if hit[0] else isH_body_fallback(x, y)
+
+
+def isH_body_fallback(x, y):
+    return 0.0
+
+
+# What stands on each island in the browser (palms, umbrella, towel, ball, net) gets clear sand: no
+# tufts or starfish there. Browser (x, z) pairs.
+KEEP_CLEAR = {0: [(-2, -3), (2.5, 3.5), (1.4, -1), (2.4, 0.6), (-1.8, 2.2)],
+              1: [(2, -4), (-2.6, -2), (-2.7, 2.5), (2.7, 2.5), (0, 2.5)],
+              2: [(0, 0)]}
+# Rocks from the browser (browser x, y, z, scale xyz)
+ROCKS = {1: [(5.6, -0.4, 4, (1.3, 1.1, 1.0)), (-5.3, -0.5, -5, (1.0, 0.9, 1.2))],
+         2: [(math.cos(i * 1.7) * 2.3, -0.4, math.sin(i * 1.7) * 2.8, (0.7 + i * 0.15,) * 3) for i in range(4)]}
+
+
+def build_island(j):
+    d = ISL[j]
+    seed = j * 7.3
+    name = f'Island{j + 1}'
+    bm, face_hex = island_body(d, seed)
+    body = finish(name, bm, face_hex, outline=0.05)
+    body['browser_x'], body['phase'], body['rx'], body['rz'] = d['x'], d['ph'], d['rx'], d['rz']
+    # decorations: grass tufts on the green, starfish and shells on the dry sand near the wet band
+    dbm = bmesh.new()
+    dhex = {}
+    clear = KEEP_CLEAR.get(j, [])
+    for gx, gz, gr in GRASS_PATCHES.get(j, []):
+        grass_patch(dbm, dhex, body, (gx, -gz), gr, seed + gx)
+    import random
+    rnd = random.Random(j * 101 + 7)
+    tufts = stars = shells = 0
+    tries = 0
+    while tries < 600 and (tufts < (14 if j < 2 else 5) or stars < (3 if j < 2 else 1) or shells < (4 if j < 2 else 2)):
+        tries += 1
+        bx = rnd.uniform(-d['rx'], d['rx']) * 0.92
+        bz = rnd.uniform(-d['rz'], d['rz']) * 0.92
+        if (bx / d['rx']) ** 2 + (bz / d['rz']) ** 2 > 0.85:
+            continue
+        if any((bx - cx) ** 2 + (bz - cz) ** 2 < 1.4 ** 2 for cx, cz in clear):
+            continue
+        z = surface_z(body, bx, -bz)
+        on_grass = any((bx - gx) ** 2 + (bz - gz) ** 2 < (gr * 0.85) ** 2 for gx, gz, gr in GRASS_PATCHES.get(j, []))
+        if on_grass and tufts < (14 if j < 2 else 5):
+            tuft(dbm, dhex, (bx, -bz, z - 0.03), rnd.uniform(0, 6), h=rnd.uniform(0.4, 0.7))
+            tufts += 1
+        elif not on_grass and 0.2 < z < 0.6:
+            if stars < (3 if j < 2 else 1) and rnd.random() < 0.5:
+                starfish(dbm, dhex, (bx, -bz, z), rnd.uniform(0.22, 0.3), rnd.uniform(0, 6),
+                         STAR if stars % 2 == 0 else '#FFB13D')
+                stars += 1
+            elif shells < (4 if j < 2 else 2):
+                shell(dbm, dhex, (bx, -bz, z), rnd.uniform(0.16, 0.22), rnd.uniform(0, 6))
+                shells += 1
+    deco = finish(name + '_Deco', dbm, dhex, parent=body, outline=0.012, smooth_deg=0)
+    for k, (x, y, z, s) in enumerate(ROCKS.get(j, [])):
+        rock(f'{name}_Rock{k + 1}', j * 13 + k, s, body, (x, -z, y), rot=k * 1.3)
+    return body
+
+
+LAYOUT = (-19.0, 0.0, 14.0)   # preview only: Scenery.cs places them in the game
+
+
+def build_islands():
+    vcol_mat()
+    out = {}
+    for j in range(len(ISL)):
+        b = build_island(j)
+        # lay them out side by side the way the browser's x spreads them (centred on x = 24)
+        b.location = (LAYOUT[j], 0, 0)
+        tri = sum(len(p.vertices) - 2 for o in [b] + list(b.children) for p in o.data.polygons)
+        out[b.name] = tri
+    return out
+
+
+# ---------------------------------------------------------------- preview render
+def render(path, size=(1100, 800), shots=None, water=True):
+    """Toon preview of the Scenery collection over a flat water plane, several camera shots side by side."""
+    import numpy as np
+    sc = bpy.context.scene
+    keep = set(scenery_col().all_objects)
+    for o in bpy.data.objects:
+        o.hide_render = o not in keep
+    tmp_objs = []
+    if water:
+        wm = bpy.data.materials.get('PREVIEW_Water') or bpy.data.materials.new('PREVIEW_Water')
+        wm.use_nodes = True
+        wm.node_tree.nodes.clear()
+        em = wm.node_tree.nodes.new('ShaderNodeEmission')
+        em.inputs['Color'].default_value = srgb(WATER)
+        wm.node_tree.links.new(em.outputs[0], wm.node_tree.nodes.new('ShaderNodeOutputMaterial').inputs['Surface'])
+        bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -0.05))   # water ~ level with the island origin (IslandY -1.5, floats -1.6)
+        wp = bpy.context.active_object
+        wp.name = 'PrevWater'
+        wp.data.materials.append(wm)
+        tmp_objs.append(wp)
+    cam = bpy.data.objects.new('PrevCam', bpy.data.cameras.new('PrevCam'))
+    sun = bpy.data.objects.new('PrevSun', bpy.data.lights.new('PrevSun', 'SUN'))
+    for o in (cam, sun):
+        sc.collection.objects.link(o)
+        tmp_objs.append(o)
+    sun.data.energy, sun.data.angle, sun.data.use_shadow = 4, 0.0, False
+    sun.rotation_euler = (math.radians(50), 0, math.radians(150))
+    sc.camera = cam
+    sc.render.engine = 'BLENDER_EEVEE'
+    sc.render.resolution_x, sc.render.resolution_y = size
+    sc.view_settings.view_transform = 'Standard'
+    w = bpy.data.worlds.get('Scenery_World') or bpy.data.worlds.new('Scenery_World')
+    w.use_nodes = True
+    w.node_tree.nodes.clear()
+    bg = w.node_tree.nodes.new('ShaderNodeBackground')
+    bg.inputs[0].default_value = srgb('#9FD8EF')
+    w.node_tree.links.new(bg.outputs[0], w.node_tree.nodes.new('ShaderNodeOutputWorld').inputs[0])
+    sc.world = w
+    shots = shots or [((0, -38, 34), (0, 2, 0), 35), ((-31, -17, 7), (-17, 0, 0.6), 40)]
+    tiles = []
+    tmp = os.path.join(os.path.dirname(path), '_tile.png')
+    try:
+        for pos, at, lens in shots:
+            cam.location = pos
+            cam.data.lens = lens
+            cam.rotation_euler = (Vector(at) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
+            sc.render.filepath = tmp
+            bpy.ops.render.render(write_still=True)
+            im = bpy.data.images.load(tmp, check_existing=False)
+            tiles.append(np.array(im.pixels[:], dtype=np.float32).reshape(size[1], size[0], 4))
+            bpy.data.images.remove(im)
+        os.remove(tmp)
+        sheet = np.concatenate(tiles, axis=1)
+        out = bpy.data.images.new('sheet', sheet.shape[1], sheet.shape[0], alpha=True)
+        out.pixels.foreach_set(sheet.ravel())
+        out.filepath_raw, out.file_format = path, 'PNG'
+        out.save()
+        bpy.data.images.remove(out)
+    finally:
+        for o in tmp_objs:
+            me = o.data if o.type == 'MESH' else None
+            bpy.data.objects.remove(o)
+            if me:
+                bpy.data.meshes.remove(me)
+        for o in bpy.data.objects:
+            o.hide_render = False
+    return path
