@@ -802,6 +802,7 @@ def _game_hair(G, res_div=3, bevel_res=1, cap=(24, 7)):
         parts = [H['build_cap'](n_around=cap[0], n_rows=cap[1])] + bangs() + [drill(s, steps=40)[0] for s in (1, -1)]
     finally:
         H['strand'] = orig
+    counts = [len(b.verts) for b in parts]
     me = bpy.data.meshes.new('Game_Hair')
     first = True
     for b in parts:
@@ -819,7 +820,11 @@ def _game_hair(G, res_div=3, bevel_res=1, cap=(24, 7)):
     me.transform(Matrix.Translation(CENTER))
     for p in me.polygons:
         p.use_smooth = True
-    return G['new_obj']('Game_Hair', me)
+    ob = G['new_obj']('Game_Hair', me)
+    end = sum(counts)                                 # the two drills are the last parts: their vertex ranges
+    ob['drill_L'] = (end - counts[-1] - counts[-2], end - counts[-1])
+    ob['drill_R'] = (end - counts[-1], end)
+    return ob
 
 
 def _strip(G, ob):
@@ -999,3 +1004,159 @@ def game_sheet(path, outline=0.004, **kw):
         for o in hidden:
             o.hide_render = False
     return path
+
+
+
+# ================================================================ step 1e: skin to the shared skeleton
+# Her skeleton is the player's PlayerSkeleton (same body, same Unity Humanoid names) without the ponytail,
+# plus a 4-bone chain down each drill twin tail for spring physics. Weights come from the player's rig:
+# appended into the PlayerRigSource collection (PlayerSkeleton, PlayerBlockout_Fused, Player_Head).
+PLAYER_BLEND = os.path.join(HERE, 'player.blend')
+SOURCE = ('PlayerSkeleton', 'PlayerBlockout_Fused', 'Player_Head')
+TAIL_BONES = 4
+
+
+def player_rig_source():
+    missing = [n for n in SOURCE if n not in bpy.data.objects]
+    if missing:
+        with bpy.data.libraries.load(PLAYER_BLEND, link=False) as (src, dst):
+            dst.objects = [n for n in src.objects if n in missing]
+        col = bpy.data.collections.get('PlayerRigSource') or bpy.data.collections.new('PlayerRigSource')
+        if col.name not in bpy.context.scene.collection.children:
+            bpy.context.scene.collection.children.link(col)
+        for o in dst.objects:
+            col.objects.link(o)
+            o.hide_render = o.hide_viewport = True
+    # PlayerSkeleton copies the player's Rigify rig (PlayerRig) through constraints; appending drags that rig
+    # and its widgets along. Her skeleton is posed directly, so cut the link and drop the rig.
+    sk = bpy.data.objects['PlayerSkeleton']
+    for b in sk.pose.bones:
+        for c in list(b.constraints):
+            b.constraints.remove(c)
+    for o in list(bpy.data.objects):
+        if o.name.startswith(('PlayerRig', 'WGT-', 'metarig')):
+            d, kind = o.data, o.type
+            bpy.data.objects.remove(o)
+            if d is not None and d.users == 0:
+                (bpy.data.armatures if kind == 'ARMATURE' else bpy.data.meshes).remove(d)
+    return [bpy.data.objects[n] for n in SOURCE]
+
+
+def tail_points(side):
+    """World points down one twin tail: tie, top of the coil, then evenly down the coil axis (drill() shape)."""
+    loc = [Vector((0.095 * side, 0.03, 0.10)), Vector((0.20 * side, 0.06, 0.0))]
+    loc += [Vector((0.20 * side, 0.06, -0.46 * k / (TAIL_BONES - 1))) for k in range(1, TAIL_BONES)]
+    return [CENTER + p for p in loc]
+
+
+def tail_name(side, k):
+    return f"TwinTail{'L' if side > 0 else 'R'}{k}"
+
+
+def boss_skeleton():
+    G = load('build_player_game.py')
+    src = player_rig_source()[0]
+    old = bpy.data.objects.get('Boss1Skeleton')
+    if old:
+        arm = old.data
+        bpy.data.objects.remove(old)
+        bpy.data.armatures.remove(arm)
+    sk = src.copy()
+    sk.data = src.data.copy()
+    sk.name = sk.data.name = 'Boss1Skeleton'
+    sk.animation_data_clear()
+    for b in sk.pose.bones:
+        for c in list(b.constraints):
+            b.constraints.remove(c)
+    G['col']().objects.link(sk)
+    sk.hide_render = False
+    sk.hide_viewport = False
+    sk.data.pose_position = 'REST'
+    G['activate'](sk)
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = sk.data.edit_bones
+    for b in [b for b in eb if b.name.startswith('Ponytail')]:
+        eb.remove(b)
+    inv = sk.matrix_world.inverted()
+    for side in (1, -1):
+        pts = [inv @ p for p in tail_points(side)]
+        parent = eb['Head']
+        for k in range(TAIL_BONES):
+            b = eb.new(tail_name(side, k + 1))
+            b.head, b.tail = pts[k], pts[k + 1]
+            b.roll = 0.0
+            b.parent = parent
+            b.use_connect = k > 0
+            b.use_deform = True
+            parent = b
+    bpy.ops.object.mode_set(mode='OBJECT')
+    sk.data.pose_position = 'POSE'
+    return sk
+
+
+def tail_weights(ob, reach=0.16):
+    """Drill vertices blend smoothly down their 4 tail bones by how far along the chain they sit (the player's
+    ponytail rule); every other hair vertex is rigid to the Head."""
+    G = load('build_player_game.py')
+    per = [{'Head': 1.0} for _ in ob.data.vertices]
+    n = 0
+    for side, key in ((1, 'drill_L'), (-1, 'drill_R')):
+        pts = tail_points(side)
+        lo, hi = ob[key]
+        for vi in range(lo, hi):
+            p = ob.matrix_world @ ob.data.vertices[vi].co
+            best = None
+            for i in range(TAIL_BONES):
+                a, b = pts[i], pts[i + 1]
+                ab = b - a
+                t = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
+                d = (a + ab * t - p).length
+                if best is None or d < best[0]:
+                    best = (d, i, t)
+            d, i, t = best
+            s_ = i + t
+            if d > reach or s_ < 0.02:
+                continue
+            w = {'Head': max(0.0, 1.0 - s_ / 0.5)}
+            for k in range(TAIL_BONES):
+                w[tail_name(side, k + 1)] = max(0.0, 1.0 - abs(s_ - (k + 0.5)))
+            per[vi] = w
+            n += 1
+    G['set_weights'](ob, per)
+    return n
+
+
+def skin_game():
+    G = load('build_player_game.py')
+    _, fused, phead = player_rig_source()
+    sk = boss_skeleton()
+    O = bpy.data.objects
+    rep = {}
+    for n in ('Game_Body', 'Game_Suit', 'Game_Coat', 'Game_Epaulette.L', 'Game_Epaulette.R'):
+        rep[n] = G['transfer_weights'](fused, O[n], skip=('ARMATURE', 'SOLIDIFY', 'SUBSURF', 'CORRECTIVE_SMOOTH'))
+    rep['Game_Head'] = G['transfer_weights'](phead, O['Game_Head'], skip=('ARMATURE', 'SOLIDIFY', 'SUBSURF'))
+    for side in 'LR':
+        rep[f'Game_Hand.{side}'] = G['auto_weights'](O[f'Game_Hand.{side}'], sk)
+    rep['tail_verts'] = tail_weights(O['Game_Hair'])
+    for n in ('Game_Cap', 'Game_Bow.L', 'Game_Bow.R'):
+        rep[n] = G['rigid_weights'](O[n], 'Head')
+    skinned = [n for n in rep if n.startswith('Game_')] + ['Game_Hair']
+    bones = {b.name for b in sk.data.bones}
+    for n in skinned:                                 # weights on bones she lacks (the ponytail) go to the Head
+        o = O[n]
+        stray = [g for g in o.vertex_groups if g.name not in bones]
+        if stray:
+            per = G['read_weights'](o)
+            for w in per:
+                for g in stray:
+                    if g.name in w:
+                        w['Head'] = w.get('Head', 0.0) + w.pop(g.name)
+            G['set_weights'](o, per)
+    for n in skinned:
+        o = O[n]
+        o.parent = None
+        G['bind_to'](o, sk)
+    # the ring and turrets stay rigid props under the boss root, not skinned
+    rep['unweighted'] = {n: sum(1 for v in O[n].data.vertices if not v.groups) for n in skinned}
+    rep['max_influences'] = max(len(v.groups) for n in skinned for v in O[n].data.vertices)
+    return rep
