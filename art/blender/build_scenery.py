@@ -771,3 +771,64 @@ def build_props():
                                      (7, -10, 'SwimRing_Sun'), (20, 8, 'SwimRing_Pink'), (-26, 9, 'SwimRing_Sun')]):
         place(O[src], x, y, -0.1, rz=k * 1.0)
     return stats
+
+
+# ================================================================ step d: export for Unity
+OUT_DIR = os.path.join(ROOT, 'unity', 'Assets', '_Game', 'Art', 'Scenery')
+EXPORTS = ['Island1', 'Island2', 'Island3', 'Palm', 'Umbrella', 'Towel', 'BeachBall', 'VolleyballNet',
+           'Buoy', 'SwimRing_Aqua', 'SwimRing_Sun', 'SwimRing_Pink']
+
+
+def export_one(name):
+    """FBX of one template (with its children) at the origin: preview outlines stripped, one vertex-colour
+    material (Scenery_VertexColour -> Toon_VertexColour in Unity). Imported with bakeAxisConversion, Blender
+    (x, y, z) lands in Unity as (x, z, y): the browser's coordinates mirrored in z, so the scene gives each
+    instance a (1, 1, -1) scale under Scenery's mirrored roots."""
+    src = bpy.data.objects[name]
+    parts = [src] + list(src.children_recursive)
+    copies = {}
+    for o in parts:
+        me = o.data.copy()
+        while len(me.materials) > 1:
+            me.materials.pop()
+        c = bpy.data.objects.new(o.name + '_x', me)
+        bpy.context.scene.collection.objects.link(c)
+        copies[o] = c
+    for o, c in copies.items():
+        if o.parent in copies:
+            c.parent = copies[o.parent]
+            c.matrix_parent_inverse = Matrix()
+            c.location, c.rotation_euler, c.scale = o.location, o.rotation_euler, o.scale
+    root = copies[src]
+    root.location, root.rotation_euler, root.scale = (0, 0, 0), (0, 0, 0), (1, 1, 1)
+    saved = {o: o.name for o in parts}
+    for o in parts:
+        o.name = o.name + '_src'
+    for o, c in copies.items():
+        c.name = saved[o]
+    try:
+        bpy.ops.object.select_all(action='DESELECT')
+        for c in copies.values():
+            c.select_set(True)
+        bpy.context.view_layer.objects.active = root
+        path = os.path.join(OUT_DIR, name + '.fbx')
+        bpy.ops.export_scene.fbx(
+            filepath=path, use_selection=True, object_types={'MESH'},
+            apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL',
+            axis_forward='-Z', axis_up='Y', bake_space_transform=False,   # baking breaks nested parts
+            use_mesh_modifiers=False, mesh_smooth_type='FACE', use_tspace=False,    # (the fronds); Unity's
+            colors_type='LINEAR', add_leaf_bones=False, bake_anim=False, path_mode='STRIP')   # bakeAxisConversion does it
+        tris = sum(len(p.vertices) - 2 for c in copies.values() for p in c.data.polygons)
+    finally:
+        for c in copies.values():
+            me = c.data
+            bpy.data.objects.remove(c)
+            bpy.data.meshes.remove(me)
+        for o, n in saved.items():
+            o.name = n
+    return tris
+
+
+def export_all():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    return {n: export_one(n) for n in EXPORTS}
