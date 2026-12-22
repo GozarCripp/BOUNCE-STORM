@@ -648,6 +648,9 @@ def figure_sheet(path, views=(0, 35, 90, 180), size=(520, 900), tmp_dir=None, or
 # The browser's boss rig (index.html buildBoss) in metres: it scales the girl x9, so every size here is
 # the browser's / 9, with browser height y mapped to z = (y + 6.3) / 9 above her feet.
 RING_PINK, RING_GREY, HULL_DARK, CHROME = '#FF7AC8', '#DCDCDC', '#2C2350', '#DFE6F0'
+# David 2026-12-22: a fat inner tube she sits snug in, arms resting just above it (the browser's was a thin float)
+RING_OUT, RING_IN = 1.12, 0.36      # outer / inner radius of the tube (m)
+RING_Z, RING_SQUASH = 0.86, 0.62    # tube centre height above her feet; vertical squash of the tube
 
 
 def _bz(y):
@@ -672,39 +675,41 @@ def battle_ring():
     PINKR, GREY, WHITE_, DARK, CHR, NEON = range(6)
     ms = [mat('RingPink', RING_PINK), mat('RingGrey', RING_GREY), mat('White', WHITE), mat('Hull', HULL_DARK),
           mat('Chrome', CHROME), mat('Pink', PINK)]
-    zr = _bz(0.4)
+    zr = RING_Z
+    R, r = (RING_OUT + RING_IN) / 2, (RING_OUT - RING_IN) / 2
+    k_hull = RING_OUT / (11.8 / 9)
     bm = bmesh.new()
     # the float: striped, flattened torus
     n0 = len(bm.verts)
-    E['torus'](bm, 10.8 / 9, 1.55 / 9, 48, 12, zr, lambda i, j: PINKR if (i // 2) % 2 == 0 else GREY)
+    E['torus'](bm, R, r, 48, 16, zr, lambda i, j: PINKR if (i // 2) % 2 == 0 else GREY)
     bm.verts.ensure_lookup_table()
     for v in bm.verts[n0:]:
-        v.co.z = zr + (v.co.z - zr) * 0.75
+        v.co.z = zr + (v.co.z - zr) * RING_SQUASH
     # eight rope grab-handles: horizontal half-loops bulging outward
     for i in range(8):
         a = i * 2 * math.pi / 8 + math.pi / 8
         s_ = bmesh.new()
         k = 10
-        R, r = 0.75 / 9, 0.14 / 9
+        HR, Hr = 0.10, 0.018
         rings = []
         for u in range(k + 1):
             t = math.pi * u / k
-            c = Vector((R * math.sin(t), R * math.cos(t), 0))          # bulges along +x (outward before rotation)
+            c = Vector((HR * math.sin(t), HR * math.cos(t), 0))          # bulges along +x (outward before rotation)
             tan = Vector((math.cos(t), -math.sin(t), 0))
             nrm = Vector((math.sin(t), math.cos(t), 0))
-            rings.append([s_.verts.new(c + (nrm * math.cos(2 * math.pi * j / 6) + Vector((0, 0, 1)) * math.sin(2 * math.pi * j / 6)) * r)
+            rings.append([s_.verts.new(c + (nrm * math.cos(2 * math.pi * j / 6) + Vector((0, 0, 1)) * math.sin(2 * math.pi * j / 6)) * Hr)
                           for j in range(6)])
         for u in range(k):
             for j in range(6):
                 j2 = (j + 1) % 6
                 s_.faces.new((rings[u][j], rings[u + 1][j], rings[u + 1][j2], rings[u][j2]))
-        bmesh.ops.transform(s_, matrix=Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation((12.2 / 9, 0, zr)), verts=s_.verts)
+        bmesh.ops.transform(s_, matrix=Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation((RING_OUT - 0.03, 0, zr)), verts=s_.verts)
         E['_merge'](bm, s_, WHITE_)
     # dark hull dish under the float, and a pink neon line round its rim
     s_ = bmesh.new()
-    PK['lathe'](s_, [(r / 9, _bz(0.4 + y)) for r, y in [(0, -2.8), (4, -2.6), (8.5, -1.8), (11.2, -.7), (11.8, -.1), (11, 0)]], 48)
+    PK['lathe'](s_, [(rr / 9 * k_hull, zr + y / 9) for rr, y in [(0, -2.8), (4, -2.6), (8.5, -1.8), (11.2, -.7), (11.8, -.1), (11, 0)]], 48)
     E['_merge'](bm, s_, DARK)
-    E['torus'](bm, 11.55 / 9, 0.14 / 9 * 1.6, 48, 6, _bz(-0.1), lambda i, j: NEON)
+    E['torus'](bm, RING_OUT - 0.02, 0.025, 48, 6, zr - 0.5 / 9, lambda i, j: NEON)
     ring = _finish('Boss1_Ring', bm, ms)
     parts = [ring]
     for k, side in ((1, 'L'), (-1, 'R')):
@@ -712,7 +717,7 @@ def battle_ring():
         PK['lathe'](base, [(r / 9, y / 9) for r, y in [(0, -1.6), (1.5, -1.6), (1.6, -1.2), (1.2, 0), (1.25, .3), (0, .4)]], 20,
                     mat_of=lambda i, j: CHR)
         bo = _finish('Boss1_TurretBase.' + side, base, ms, 0.004)
-        bo.location = (k * 12.8 / 9, 0, zr)
+        bo.location = (k * (RING_OUT + 0.12), 0, zr + 0.05)
         head = bmesh.new()                            # yaw part: its origin is the pivot Unity turns
         E['ellipsoid'](head, Vector((0, 0, .4 / 9)), (1.1 / 9, 1.1 / 9, .95 / 9), DARK, u=16, v=8)
         for b in (-1, 1):                             # twin cannons pointing forward (-Y), pink neon muzzles
