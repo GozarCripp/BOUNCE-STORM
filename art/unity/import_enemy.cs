@@ -5,9 +5,9 @@ using UnityEngine;
 using UnityEditor;
 using System.Linq;
 
-const string NAME = "Flamingo";
-const string PREFAB = "Assets/_Game/Prefabs/Enemies/Flamingo.prefab";
-const string SPINNER = null;   // child that Enemy.Spinner turns (Saucer: "Saucer_Rotor"); null if none
+const string NAME = "BeachBallTurret";
+const string PREFAB = "Assets/_Game/Prefabs/Enemies/Beach-ball turret.prefab";
+const string SPINNER = "BeachBall";   // child that Enemy.Spinner turns (Saucer: "Saucer_Rotor", Flamingo: null)
 string fbx = $"Assets/_Game/Art/Enemies/{NAME}.fbx";
 
 AssetDatabase.Refresh();

@@ -1,4 +1,4 @@
-# Builds the enemies in art/blender/enemies.blend: saucer drone, flamingo float (beach-ball turret to come).
+# Builds the enemies in art/blender/enemies.blend: saucer drone, flamingo float, beach-ball turret.
 # Run inside Blender: ns = {'__file__': r'...\build_enemies.py'}; exec(open(ns['__file__'], encoding='utf-8').read(), ns)
 #   ns['saucer']()          build (or rebuild) the saucer
 #   ns['render'](path)      toon preview: game camera + 3/4 hero view, side by side
@@ -220,6 +220,58 @@ def flamingo():
         disc(bm, Vector((k * 0.36, 1.86, 3.73)), (k * 0.35, 1, -0.1), 0.11, 0.07, 0.01, BLUSH, n=10)
     ob = finish('Flamingo', bm, M, (0, 0, 0), crease_deg=65)      # soft inflatable: smooth across segments
     return {'tris': tris(ob)}
+
+
+# ---------------------------------------------------------------- beach-ball turret
+# Browser mkEnemy(2): chrome bowl, chrome ring around the ball, twin cannons with yellow neon muzzles;
+# the ball (6 panels pink/white/sky/white/sunshine/white, white caps) spins, so it is its own object.
+BB_PANELS = ('#FF3D8B', '#FFFFFF', '#40C8FF', '#FFFFFF', '#FFE14D', '#FFFFFF')
+BB_CHROME = '#DFE6F0'
+BB_BASE = '#8A5CFF'
+BB_NEON = '#FFE14D'
+BB_EYE_W = '#FFFFFF'
+BB_DARK = '#1B1036'
+
+
+def turret():
+    M = mats(BB_CHROME, BB_BASE, BB_NEON, BB_EYE_W, BB_DARK, *dict.fromkeys(BB_PANELS))
+    CHR, BASE, NEON, EW, DARK = range(5)
+    panel_slot = {h: 5 + i for i, h in enumerate(dict.fromkeys(BB_PANELS))}
+
+    bm = bmesh.new()
+    # bowl: violet underside, chrome lip and top
+    lathe(bm, [(0, -2.6), (2.0, -2.6), (2.1, -2.3), (1.4, -1.9), (0.6, -1.6), (0, -1.6)], 20,
+          mat_of=lambda i, k: BASE if i < 2 else CHR)
+    # chrome ring around the ball's middle
+    torus(bm, 2.45, 0.14, 24, 5, 0.0, lambda i, j: CHR)
+    # twin cannons pointing at the player (+Y), neon muzzle rings
+    to_y = Matrix.Rotation(math.radians(-90), 4, 'X')           # lathe axis Z -> +Y
+    for k in (-1, 1):
+        c = bmesh.new()
+        lathe(c, [(0, 1.9), (0.26, 1.9), (0.20, 4.1), (0.13, 4.1), (0.13, 3.9), (0, 3.9)], 10)
+        bmesh.ops.transform(c, matrix=Matrix.Translation((k * 0.6, 0, -0.2)) @ to_y, verts=c.verts)
+        _merge(bm, c, CHR)
+        t = bmesh.new()
+        torus(t, 0.21, 0.07, 12, 4, 0.0, lambda i, j: NEON)
+        bmesh.ops.transform(t, matrix=Matrix.Translation((k * 0.6, 4.1, -0.2)) @ to_y, verts=t.verts)
+        _merge(bm, t, NEON)
+    # grumpy-cute eyes on the ring, above the cannons
+    for k in (-1, 1):
+        ctr = Vector((k * 0.52, 2.62, 0.38))
+        disc(bm, ctr, (k * 0.2, 1, 0.15), 0.34, 0.28, 0.03, EW, n=14)
+        disc(bm, ctr + Vector((k * -0.05, 0.035, -0.04)), (k * 0.2, 1, 0.15), 0.14, 0.17, 0.02, DARK, n=10)
+        brow = Matrix.Rotation(math.radians(k * 18), 4, 'Y')       # inner ends down: a cute scowl
+        ellipsoid(bm, ctr + Vector((0, 0.03, 0.38)), (0.36, 0.06, 0.07), DARK, u=8, v=3, rot=brow)
+    body = finish('BeachBallTurret', bm, M, (0, 0, 0), crease_deg=35)
+
+    # the ball: 18 around (3 per panel) x 10 rings, white caps
+    b = bmesh.new()
+    nu, nv, R = 18, 10, 2.2
+    lathe(b, [(R * math.sin(math.pi * j / nv), -R * math.cos(math.pi * j / nv)) for j in range(nv + 1)], nu,
+          mat_of=lambda i, k: panel_slot['#FFFFFF'] if i in (0, nv - 1) else panel_slot[BB_PANELS[k // 3]])
+    ball = finish('BeachBall', b, M, (0, 0, 0), crease_deg=40)
+    ball.parent = body
+    return {'body_tris': tris(body), 'ball_tris': tris(ball), 'total': tris(body) + tris(ball)}
 
 
 def tris(ob):
