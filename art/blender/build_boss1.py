@@ -589,7 +589,7 @@ def build_outfit():
     return {o.name: tri(o) for o in parts}
 
 
-def figure_sheet(path, views=(0, 35, 90, 180), size=(520, 900), tmp_dir=None):
+def figure_sheet(path, views=(0, 35, 90, 180), size=(520, 900), tmp_dir=None, ortho=2.05, elev=0.0, aim_z=0.98):
     """Full-figure toon renders around her (degrees, 0 = front), side by side in one PNG."""
     sc = bpy.context.scene
     root = bpy.data.objects['Boss1']
@@ -599,8 +599,10 @@ def figure_sheet(path, views=(0, 35, 90, 180), size=(520, 900), tmp_dir=None):
             bpy.data.objects.remove(o)
     cam = bpy.data.objects.new('FigCam', bpy.data.cameras.new('FigCam'))
     sc.collection.objects.link(cam)
-    cam.data.type, cam.data.ortho_scale = 'ORTHO', 2.05
-    cam.location, cam.rotation_euler = (0, -6, 0.98), (math.radians(90), 0, 0)
+    cam.data.type, cam.data.ortho_scale = 'ORTHO', ortho
+    e = math.radians(elev)                           # elev > 0 looks down on her, like the game camera
+    cam.location = (0, -6 * math.cos(e), aim_z + 6 * math.sin(e))
+    cam.rotation_euler = (math.radians(90) - e, 0, 0)
     sun = bpy.data.objects.new('FigSun', bpy.data.lights.new('FigSun', 'SUN'))
     sc.collection.objects.link(sun)
     sun.data.energy, sun.data.angle = 4, 0.0
@@ -640,3 +642,99 @@ def figure_sheet(path, views=(0, 35, 90, 180), size=(520, 900), tmp_dir=None):
     for o in (cam, sun):
         bpy.data.objects.remove(o)
     return path
+
+
+# ================================================================ step 1c: battle-ring float
+# The browser's boss rig (index.html buildBoss) in metres: it scales the girl x9, so every size here is
+# the browser's / 9, with browser height y mapped to z = (y + 6.3) / 9 above her feet.
+RING_PINK, RING_GREY, HULL_DARK, CHROME = '#FF7AC8', '#DCDCDC', '#2C2350', '#DFE6F0'
+
+
+def _bz(y):
+    return (y + 6.3) / 9
+
+
+def _finish(name, bm, mats_, outline=0.006):
+    for f in bm.faces:
+        f.smooth = True
+    ob = PK['finish'](name, bm, mats_, (0, 0, 0), crease_deg=50)
+    ob.modifiers['PREVIEW_Outline'].thickness = outline
+    return ob
+
+
+def battle_ring():
+    E = load('build_enemies.py')
+    for o in list(bpy.data.objects):
+        if o.name.startswith(('Boss1_Ring', 'Boss1_Turret')):
+            m = o.data
+            bpy.data.objects.remove(o)
+            bpy.data.meshes.remove(m)
+    PINKR, GREY, WHITE_, DARK, CHR, NEON = range(6)
+    ms = [mat('RingPink', RING_PINK), mat('RingGrey', RING_GREY), mat('White', WHITE), mat('Hull', HULL_DARK),
+          mat('Chrome', CHROME), mat('Pink', PINK)]
+    zr = _bz(0.4)
+    bm = bmesh.new()
+    # the float: striped, flattened torus
+    n0 = len(bm.verts)
+    E['torus'](bm, 10.8 / 9, 1.55 / 9, 48, 12, zr, lambda i, j: PINKR if (i // 2) % 2 == 0 else GREY)
+    bm.verts.ensure_lookup_table()
+    for v in bm.verts[n0:]:
+        v.co.z = zr + (v.co.z - zr) * 0.75
+    # eight rope grab-handles: horizontal half-loops bulging outward
+    for i in range(8):
+        a = i * 2 * math.pi / 8 + math.pi / 8
+        s_ = bmesh.new()
+        k = 10
+        R, r = 0.75 / 9, 0.14 / 9
+        rings = []
+        for u in range(k + 1):
+            t = math.pi * u / k
+            c = Vector((R * math.sin(t), R * math.cos(t), 0))          # bulges along +x (outward before rotation)
+            tan = Vector((math.cos(t), -math.sin(t), 0))
+            nrm = Vector((math.sin(t), math.cos(t), 0))
+            rings.append([s_.verts.new(c + (nrm * math.cos(2 * math.pi * j / 6) + Vector((0, 0, 1)) * math.sin(2 * math.pi * j / 6)) * r)
+                          for j in range(6)])
+        for u in range(k):
+            for j in range(6):
+                j2 = (j + 1) % 6
+                s_.faces.new((rings[u][j], rings[u + 1][j], rings[u + 1][j2], rings[u][j2]))
+        bmesh.ops.transform(s_, matrix=Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation((12.2 / 9, 0, zr)), verts=s_.verts)
+        E['_merge'](bm, s_, WHITE_)
+    # dark hull dish under the float, and a pink neon line round its rim
+    s_ = bmesh.new()
+    PK['lathe'](s_, [(r / 9, _bz(0.4 + y)) for r, y in [(0, -2.8), (4, -2.6), (8.5, -1.8), (11.2, -.7), (11.8, -.1), (11, 0)]], 48)
+    E['_merge'](bm, s_, DARK)
+    E['torus'](bm, 11.55 / 9, 0.14 / 9 * 1.6, 48, 6, _bz(-0.1), lambda i, j: NEON)
+    ring = _finish('Boss1_Ring', bm, ms)
+    parts = [ring]
+    for k, side in ((1, 'L'), (-1, 'R')):
+        base = bmesh.new()
+        PK['lathe'](base, [(r / 9, y / 9) for r, y in [(0, -1.6), (1.5, -1.6), (1.6, -1.2), (1.2, 0), (1.25, .3), (0, .4)]], 20,
+                    mat_of=lambda i, j: CHR)
+        bo = _finish('Boss1_TurretBase.' + side, base, ms, 0.004)
+        bo.location = (k * 12.8 / 9, 0, zr)
+        head = bmesh.new()                            # yaw part: its origin is the pivot Unity turns
+        E['ellipsoid'](head, Vector((0, 0, .4 / 9)), (1.1 / 9, 1.1 / 9, .95 / 9), DARK, u=16, v=8)
+        for b in (-1, 1):                             # twin cannons pointing forward (-Y), pink neon muzzles
+            c = bmesh.new()
+            PK['lathe'](c, [(0, 0), (.24 / 9, 0), (.18 / 9, 2.6 / 9), (0, 2.6 / 9)], 10)
+            bmesh.ops.transform(c, matrix=Matrix.Translation((b * .45 / 9, -.2 / 9, .5 / 9)) @ Matrix.Rotation(math.radians(90), 4, 'X'),
+                                verts=c.verts)
+            E['_merge'](head, c, CHR)
+            m = bmesh.new()
+            E['torus'](m, .19 / 9, .06 / 9, 12, 5, 0, lambda i, j: NEON)
+            bmesh.ops.transform(m, matrix=Matrix.Translation((b * .45 / 9, -2.8 / 9, .5 / 9)) @ Matrix.Rotation(math.radians(90), 4, 'X'),
+                                verts=m.verts)
+            E['_merge'](head, m, NEON)
+        E['ellipsoid'](head, Vector((0, -.98 / 9, .85 / 9)), (.26 / 9, .12 / 9, .26 / 9), NEON, u=10, v=5)   # glowing lens
+        ho = _finish('Boss1_Turret.' + side, head, ms, 0.004)
+        ho.parent = bo
+        ho.location = (0, 0, 0)
+        parts += [bo, ho]
+    root = bpy.data.objects['Boss1']
+    for o in parts:
+        if o.parent is None:
+            o.parent = root
+            o.matrix_parent_inverse = root.matrix_world.inverted()
+    tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
+    return {o.name: tri(o) for o in parts} | {'total': sum(tri(o) for o in parts)}
