@@ -1155,8 +1155,217 @@ def skin_game():
     for n in skinned:
         o = O[n]
         o.parent = None
+        for m in [m for m in o.modifiers if m.type == 'ARMATURE']:   # auto weights adds its own: keep one
+            o.modifiers.remove(m)
         G['bind_to'](o, sk)
     # the ring and turrets stay rigid props under the boss root, not skinned
     rep['unweighted'] = {n: sum(1 for v in O[n].data.vertices if not v.groups) for n in skinned}
     rep['max_influences'] = max(len(v.groups) for n in skinned for v in O[n].data.vertices)
     return rep
+
+
+# ================================================================ step 1f: intro power pose, export
+def _aim(sk, name, d):
+    """Turn a pose bone about its head so it points along world direction d."""
+    bpy.context.view_layer.update()
+    pb = sk.pose.bones[name]
+    M = sk.matrix_world @ pb.matrix
+    cur = (M.to_3x3() @ Vector((0, 1, 0))).normalized()
+    q = cur.rotation_difference(Vector(d).normalized())
+    h = M.translation.copy()
+    pb.matrix = sk.matrix_world.inverted() @ (Matrix.Translation(h) @ q.to_matrix().to_4x4() @ Matrix.Translation(-h) @ M)
+    bpy.context.view_layer.update()
+
+
+def _turn(sk, name, axis, deg):
+    """Turn a pose bone about its head around a world axis."""
+    bpy.context.view_layer.update()
+    pb = sk.pose.bones[name]
+    M = sk.matrix_world @ pb.matrix
+    h = M.translation.copy()
+    R = Matrix.Rotation(math.radians(deg), 4, axis)
+    pb.matrix = sk.matrix_world.inverted() @ (Matrix.Translation(h) @ R @ Matrix.Translation(-h) @ M)
+    bpy.context.view_layer.update()
+
+
+def rest_pose(sk=None):
+    sk = sk or bpy.data.objects['Boss1Skeleton']
+    for b in sk.pose.bones:
+        b.rotation_mode = 'QUATERNION'
+        b.rotation_quaternion = (1, 0, 0, 0)
+        b.location = (0, 0, 0)
+        b.scale = (1, 1, 1)
+    bpy.context.view_layer.update()
+
+
+def curl(side, fingers, angles, sk=None):
+    """Bend finger joints about their local X axis (proximal, intermediate, distal)."""
+    from mathutils import Quaternion
+    sk = sk or bpy.data.objects['Boss1Skeleton']
+    for f in fingers:
+        for seg, deg in zip(('Proximal', 'Intermediate', 'Distal'), angles):
+            pb = sk.pose.bones[f'{side}{f}{seg}']
+            pb.rotation_mode = 'QUATERNION'
+            pb.rotation_quaternion = Quaternion((1, 0, 0), math.radians(deg))
+    bpy.context.view_layer.update()
+
+
+def intro_pose():
+    """'Fleet, open fire!': right arm thrown out at the player, left hand at the cap brim, chest up, chin up,
+    a smug head tilt (a quiet nod to a dramatic manga stance, nothing copied)."""
+    sk = bpy.data.objects['Boss1Skeleton']
+    rest_pose(sk)
+    _turn(sk, 'Spine', 'Z', 12)                        # turn toward her left, shoulder leads the point
+    _turn(sk, 'Chest', 'X', -6)                        # chest up and back
+    _turn(sk, 'UpperChest', 'Y', -4)
+    # a finger-point at the player, not a flat raised palm: arm near level and a little bent, palm turned in,
+    # index finger out and the rest curled
+    _aim(sk, 'RightUpperArm', (-0.55, -0.80, 0.08))
+    _aim(sk, 'RightLowerArm', (-0.25, -0.96, 0.14))
+    _aim(sk, 'RightHand', (-0.20, -0.97, 0.12))
+    hand = sk.pose.bones['RightHand']
+    _turn(sk, 'RightHand', (sk.matrix_world.to_3x3() @ (hand.tail - hand.head)).normalized(), -80)
+    curl('Right', ('Middle', 'Ring', 'Little'), (75, 85, 60))
+    curl('Right', ('Thumb',), (25, 35, 30))
+    _aim(sk, 'LeftUpperArm', (0.70, -0.05, 0.62))
+    bpy.context.view_layer.update()
+    pb = sk.pose.bones['LeftLowerArm']
+    elbow = sk.matrix_world @ pb.head
+    brim = CENTER + Vector((0.075, -0.10, 0.085))
+    _aim(sk, 'LeftLowerArm', brim - elbow)
+    _aim(sk, 'LeftHand', (brim - elbow).normalized() + Vector((0, -0.3, 0.2)))
+    _turn(sk, 'Head', 'X', -8)                          # chin up
+    _turn(sk, 'Head', 'Y', 7)                           # head tilt
+    _turn(sk, 'Head', 'Z', -10)                         # looking down her pointing arm
+    _turn(sk, 'TwinTailL1', 'Y', -14)                   # drills flare out with the motion
+    _turn(sk, 'TwinTailR1', 'Y', 10)
+    _turn(sk, 'TwinTailL3', 'Y', 8)
+    _turn(sk, 'TwinTailR3', 'Y', -6)
+    return sk
+
+
+def game_shot(path, cam_pos, target, lens=50, size=(1000, 1250), outline=0.004):
+    """Perspective toon render of the game mesh (preview hidden, render-only outline shells)."""
+    G = load('build_player_game.py')
+    sc = bpy.context.scene
+    game = [o for o in G['col']().objects if o.type == 'MESH']
+    hidden = [o for o in sc.objects if not o.hide_render and o not in game and o.type == 'MESH']
+    om = PK['outline_mat']()
+    for o in hidden:
+        o.hide_render = True
+    for o in game:
+        o.data.materials.append(om)
+        md = o.modifiers.new('PREVIEW_Outline', 'SOLIDIFY')
+        md.thickness, md.offset, md.use_flip_normals, md.material_offset = outline, 1, True, 10
+    cam = bpy.data.objects.new('ShotCam', bpy.data.cameras.new('ShotCam'))
+    sc.collection.objects.link(cam)
+    cam.data.lens = lens
+    cam.location = cam_pos
+    cam.rotation_euler = (Vector(target) - Vector(cam_pos)).to_track_quat('-Z', 'Y').to_euler()
+    sun = bpy.data.objects.new('ShotSun', bpy.data.lights.new('ShotSun', 'SUN'))
+    sc.collection.objects.link(sun)
+    sun.data.energy, sun.data.angle, sun.data.use_shadow = 4, 0.0, False
+    sun.rotation_euler = (math.radians(50), 0, math.radians(-35))
+    w = bpy.data.worlds.get('Boss1_World') or bpy.data.worlds.new('Boss1_World')
+    w.use_nodes = True
+    w.node_tree.nodes.clear()
+    bg = w.node_tree.nodes.new('ShaderNodeBackground')
+    bg.inputs[0].default_value = PK['srgb']('#9FD8EF')
+    w.node_tree.links.new(bg.outputs[0], w.node_tree.nodes.new('ShaderNodeOutputWorld').inputs[0])
+    sc.world = w
+    sc.camera = cam
+    sc.render.engine = 'BLENDER_EEVEE'
+    sc.view_settings.view_transform = 'Standard'
+    sc.render.resolution_x, sc.render.resolution_y = size
+    sc.render.filepath = path
+    try:
+        bpy.ops.render.render(write_still=True)
+    finally:
+        for o in game:
+            o.modifiers.remove(o.modifiers['PREVIEW_Outline'])
+            o.data.materials.pop()
+        for o in hidden:
+            o.hide_render = False
+        for o in (cam, sun):
+            bpy.data.objects.remove(o)
+    return path
+
+
+UNITY_DIR = os.path.join(ROOT, 'unity', 'Assets', '_Game', 'Art', 'Characters', 'Boss1')
+FBX_PATH = os.path.join(UNITY_DIR, 'Boss1.fbx')
+TEXTURES = ('boss1_skin_atlas.png', 'boss1_gear_atlas.png')
+PROPS = ('Game_Ring', 'Game_TurretBase.L', 'Game_Turret.L', 'Game_TurretBase.R', 'Game_Turret.R')
+
+
+def export_fbx():
+    """One FBX: Boss1Skeleton (rest pose) + one skinned mesh 'Boss1' (3 materials) + the rigid ring props
+    (Ring, TurretBase.L/R with their yaw heads Turret.L/R as children, pivots at their origins)."""
+    import shutil
+    os.makedirs(os.path.join(UNITY_DIR, 'Textures'), exist_ok=True)
+    for t in TEXTURES:
+        shutil.copy2(os.path.join(TEX_DIR, t), os.path.join(UNITY_DIR, 'Textures', t))
+    G = load('build_player_game.py')
+    sk = bpy.data.objects['Boss1Skeleton']
+    if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    old_pos = sk.data.pose_position
+    sk.data.pose_position = 'REST'
+    sk_parent = sk.parent
+    sk.parent = None
+    skinned = [o for o in G['col']().objects if o.type == 'MESH' and o.name not in PROPS]
+    copies = []
+    for o in skinned + [bpy.data.objects[n] for n in PROPS]:
+        c = o.copy()
+        c.data = o.data.copy()
+        c.parent = None
+        c.matrix_world = o.matrix_world.copy()
+        bpy.context.scene.collection.objects.link(c)
+        for m in list(c.modifiers):
+            if m.type != 'ARMATURE':
+                c.modifiers.remove(m)
+        copies.append(c)
+    body_copies, prop_copies = copies[:len(skinned)], copies[len(skinned):]
+    bpy.ops.object.select_all(action='DESELECT')
+    for c in body_copies:
+        c.select_set(True)
+    bpy.context.view_layer.objects.active = body_copies[0]
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = ob.data.name = 'Boss1_Mesh'
+    ob.modifiers[0].object = sk
+    tri_md = ob.modifiers.new('Tri', 'TRIANGULATE')    # Unity drops self-intersecting n-gons from the garment cuts
+    tri_md.quad_method, tri_md.ngon_method = 'BEAUTY', 'BEAUTY'
+    ob.parent = sk
+    for c, n in zip(prop_copies, PROPS):
+        c.name = c.data.name = n.replace('Game_', '')
+    props = {c.name: c for c in prop_copies}
+    for s in 'LR':                                    # turret head under its base, keeping its place
+        h, b = props[f'Turret.{s}'], props[f'TurretBase.{s}']
+        mw = h.matrix_world.copy()
+        h.parent = b
+        h.matrix_world = mw
+    try:
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in [sk, ob] + prop_copies:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = sk
+        bpy.ops.export_scene.fbx(
+            filepath=FBX_PATH, use_selection=True, object_types={'ARMATURE', 'MESH'},
+            apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL',
+            axis_forward='-Z', axis_up='Y', bake_space_transform=False,
+            use_mesh_modifiers=True, mesh_smooth_type='FACE', use_tspace=False,
+            add_leaf_bones=False, primary_bone_axis='Y', secondary_bone_axis='X',
+            use_armature_deform_only=False, armature_nodetype='NULL',   # every bone: the leg bones move no
+            bake_anim=False, path_mode='STRIP', embed_textures=False)          # vertices but Humanoid needs them
+        tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
+        stats = {'fbx': FBX_PATH, 'boss_tris': tri(ob), 'props_tris': sum(tri(c) for c in prop_copies),
+                 'materials': [s.material.name for s in ob.material_slots], 'groups': len(ob.vertex_groups),
+                 'props': sorted(props)}
+    finally:
+        for o in [ob] + prop_copies:
+            me = o.data
+            bpy.data.objects.remove(o)
+            bpy.data.meshes.remove(me)
+        sk.parent = sk_parent
+        sk.data.pose_position = old_pos
+    return stats
