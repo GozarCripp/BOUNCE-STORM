@@ -402,3 +402,164 @@ def render(path, size=(1100, 800), shots=None, water=True):
         for o in bpy.data.objects:
             o.hide_render = False
     return path
+
+
+# ================================================================ step b: palms
+# index.html mkPalm: trunk tube through (0,-.5,0) (.25,2,0) (.8,4,0) (1.7,5.6,0), radius .4 -> .2;
+# crown at the trunk top with 9 fronds (rotation (0, i*TAU/9 + (i%2)*.2, .3 - (i%3)*.28), order YZX) and
+# 3 coconuts (r .24) at (cos(i*2.1)*.3, -.25, sin(i*2.1)*.3). Frond: length 4.2, arcs up .8t then droops
+# 1.9t^2, width 1.1*sin(pi*min(1, 1.05t + .08)) + .05, edges droop .35 * width.
+# Built in browser coordinates, then turned into Blender's: (x, y, z) -> (x, -z, y).
+TRUNK = '#C98A4B'
+TRUNK_RING = '#A8693A'
+LEAF = '#4FD13A'
+LEAF_UNDER = '#2E9E3A'
+LEAF_RIB = '#9BE86A'
+COCONUT = '#8A5A2E'
+B2B = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # browser -> Blender
+TRUNK_PTS = [Vector(p) for p in ((0, -0.5, 0), (0.25, 2, 0), (0.8, 4, 0), (1.7, 5.6, 0))]
+CROWN = TRUNK_PTS[-1]
+# index.html islands: browser (x, z, sink, scale, ry) for every palm; sink is at(x, z, .3)
+PALMS = {0: [(-2, -3, 0.9, 0.3), (2.5, 3.5, 0.75, 2.5)],
+         1: [(2, -4, 0.95, 4), (-2.6, -2, 0.7, 1.2)],
+         2: [(0, 0, 0.55, 1)]}
+
+
+def _catmull_path(pts, t):
+    """Point on the Catmull-Rom curve through pts (three.js CatmullRomCurve3, centripetal-ish enough)."""
+    n = len(pts) - 1
+    f = min(t * n, n - 1e-6)
+    i = int(f)
+    u = f - i
+    p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, n)]
+    return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3)
+
+
+def palm_trunk(bands=14, sides=9):
+    """Banded tube: every band swells a little at its top ring, alternating two warm browns."""
+    bm = bmesh.new()
+    face_hex = {}
+    steps = bands * 2
+    rings = []
+    prev_t = None
+    for k in range(steps + 1):
+        t = k / steps
+        p = _catmull_path(TRUNK_PTS, t)
+        tan = (_catmull_path(TRUNK_PTS, min(1, t + 1e-3)) - _catmull_path(TRUNK_PTS, max(0, t - 1e-3))).normalized()
+        side = tan.cross(Vector((0, 0, 1))).normalized()
+        up = side.cross(tan).normalized()
+        r = (0.4 - 0.2 * t) * (1.12 if k % 2 == 0 and 0 < k < steps else 1.0)
+        ring = [bm.verts.new(B2B @ (p + (side * math.cos(a) + up * math.sin(a)) * r))
+                for a in (i / sides * math.tau for i in range(sides))]
+        rings.append(ring)
+    for k in range(steps):
+        for i in range(sides):
+            i2 = (i + 1) % sides
+            f = bm.faces.new((rings[k][i], rings[k][i2], rings[k + 1][i2], rings[k + 1][i]))
+            face_hex[f] = TRUNK if (k // 2) % 2 == 0 else TRUNK_RING
+    cap = bm.verts.new(B2B @ CROWN + Vector((0, 0, 0.05)))
+    for i in range(sides):
+        f = bm.faces.new((rings[-1][i], rings[-1][(i + 1) % sides], cap))
+        face_hex[f] = LEAF_UNDER
+    return bm, face_hex
+
+
+def frond_bm(steps=14):
+    """One frond in the browser's frond space (+x out, +y up), at the crown origin: a rib with sawtooth
+    leaflets on both sides; the underside is a darker flipped copy so it reads from below."""
+    bm = bmesh.new()
+    face_hex = {}
+
+    def P(t, u):
+        w = 1.1 * math.sin(math.pi * min(1.0, t * 1.05 + 0.08)) + 0.05
+        return Vector((t * 4.2, 0.8 * t - 1.9 * t * t - abs(u) * w * 0.35, u * w))
+
+    spine = [bm.verts.new(P(k / steps, 0)) for k in range(steps + 1)]
+    for k in range(steps):
+        t0, t1 = k / steps, (k + 1) / steps
+        tm = min(1.0, t1 + 0.6 / steps)
+        for u in (-0.5, 0.5):
+            tip = bm.verts.new(P(tm, u))
+            # leaflet: from the spine segment out to a tip swept toward the frond's end
+            vs = (spine[k], spine[k + 1], tip) if u > 0 else (spine[k + 1], spine[k], tip)
+            f = bm.faces.new(vs)
+            face_hex[f] = LEAF
+    # rib: a thin raised strip along the spine
+    for k in range(steps):
+        a, b = spine[k].co, spine[k + 1].co
+        lift = Vector((0, 0.03, 0))
+        side = Vector((0, 0, 0.05 * (1 - k / steps) + 0.015))
+        vs = [bm.verts.new(a - side + lift), bm.verts.new(b - side * 0.9 + lift), bm.verts.new(b + side * 0.9 + lift), bm.verts.new(a + side + lift)]
+        f = bm.faces.new(vs)
+        face_hex[f] = LEAF_RIB
+    # underside
+    tops = list(bm.faces)
+    for f in tops:
+        if face_hex[f] == LEAF_RIB:
+            continue
+        vs = [bm.verts.new(v.co - Vector((0, 0.012, 0))) for v in reversed(f.verts)]
+        g = bm.faces.new(vs)
+        face_hex[g] = LEAF_UNDER
+    return bm, face_hex
+
+
+def build_palm(name='Palm'):
+    """Template palm at the origin, in Blender axes: Palm (trunk, origin at the browser root) > Crown
+    (coconuts, origin at the trunk top) > Frond1-9 (origin at the crown, ready to sway)."""
+    col = bpy.data.collections.get('PalmTemplate')
+    if col is None:
+        col = bpy.data.collections.new('PalmTemplate')
+        scenery_col().children.link(col)
+    bm, hexes = palm_trunk()
+    trunk = finish(name, bm, hexes, outline=0.03, smooth_deg=50)
+    crown_at = B2B @ CROWN
+    cbm = bmesh.new()
+    chex = {}
+    for i in range(3):
+        s = bmesh.new()
+        bmesh.ops.create_uvsphere(s, u_segments=8, v_segments=6, radius=0.24)
+        bmesh.ops.translate(s, verts=s.verts, vec=B2B @ Vector((math.cos(i * 2.1) * 0.3, -0.25, math.sin(i * 2.1) * 0.3)))
+        me = bpy.data.meshes.new('tmp')
+        s.to_mesh(me)
+        s.free()
+        n0 = len(cbm.faces)
+        cbm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        cbm.faces.ensure_lookup_table()
+        for f in cbm.faces[n0:]:
+            chex[f] = COCONUT
+    crown = finish(name + '_Crown', cbm, chex, parent=trunk, loc=crown_at, outline=0.02)
+    for i in range(9):
+        fbm, fhex = frond_bm()
+        ry = i * math.tau / 9 + (i % 2) * 0.2
+        rz = 0.3 - (i % 3) * 0.28
+        R = B2B @ Matrix.Rotation(ry, 4, 'Y') @ Matrix.Rotation(rz, 4, 'Z')
+        bmesh.ops.transform(fbm, matrix=R, verts=fbm.verts)
+        finish(f'{name}_Frond{i + 1}', fbm, fhex, parent=crown, outline=0.012, smooth_deg=40)
+    for o in [trunk] + list(trunk.children_recursive):
+        for c in list(o.users_collection):
+            c.objects.unlink(o)
+        col.objects.link(o)
+    tri = sum(len(p.vertices) - 2 for o in [trunk] + list(trunk.children_recursive) for p in o.data.polygons)
+    return trunk, tri
+
+
+def place_palms(template_offset=(0, 300, 0)):
+    """Collection instances of the template palm on the preview islands, where index.html plants them."""
+    col = bpy.data.collections['PalmTemplate']
+    bpy.data.objects['Palm'].location = template_offset
+    col.instance_offset = template_offset
+    for o in [o for o in scenery_col().objects if o.name.startswith('PalmAt')]:
+        bpy.data.objects.remove(o)
+    n = 0
+    for j, palms in PALMS.items():
+        d = ISL[j]
+        for (x, z, s, ry) in palms:
+            e = bpy.data.objects.new(f'PalmAt{j + 1}_{n}', None)
+            e.instance_type, e.instance_collection = 'COLLECTION', col
+            scenery_col().objects.link(e)
+            e.location = (LAYOUT[j] + x, -z, isH(d, x, z) - 0.3)
+            e.rotation_euler = (0, 0, ry)
+            e.scale = (s, s, s)
+            n += 1
+    return n
