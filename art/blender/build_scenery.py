@@ -563,3 +563,211 @@ def place_palms(template_offset=(0, 300, 0)):
             e.scale = (s, s, s)
             n += 1
     return n
+
+
+# ================================================================ step c: props and floats
+# index.html island props (browser units):
+#   island 1: umbrella at (1.4, at(1.4,-1), -1) tilted .15 about z: chrome pole r .05 h 3.2, canopy lathe
+#             [[0,3.15],[.7,3.05],[1.4,2.8],[2,2.45],[2.1,2.35]] in 8 pink/white stripes;
+#             towel 1.4 x 2.6 at (2.4, at(2.4,.6,-.08), .6) turned .4, 6 yellow/blue stripes;
+#             beach ball r .5 at (-1.8, at(-1.8,2.2,-.45), 2.2): gores pink, white, blue, white, yellow, white
+#   island 2: volleyball net at (0, at(0,2.5), 2.5): chrome poles r .07 h 2.8 at x +-2.7, net 5.4 x 1
+#             centred 2.1 high, white top band 5.4 x .1 x .04 at 2.62
+# floats (mkFloat): buoy = red lathe [[0,-.6],[.7,-.5],[.85,0],[.6,.6],[.25,1.6],[0,1.7]] with a white
+#   band (torus .75/.1 at .35) and a lamp (r .16 at 1.78, blinks); swim ring = torus 1.1/.45, 12 stripes
+#   of aqua, sunshine or pink with white.
+CHROME = '#DFE6F0'
+WHITE = '#FFFFFF'
+HERO_PINK = '#FF3D8B'
+TOWEL_A, TOWEL_B = '#FFE14D', '#52C8FF'
+BALL = ['#FF3D8B', WHITE, '#40C8FF', WHITE, '#FFE14D', WHITE]
+NET = '#2C2350'
+BUOY = '#FF3D3D'
+LAMP = '#FFEF80'
+RING_COLS = {'Aqua': '#52F2FF', 'Sun': '#FFE14D', 'Pink': '#FF7AC8'}
+
+
+def _lathe(bm, face_hex, profile, segs, hex_of, under=None):
+    """Surface of revolution about Blender Z; profile = [(radius, height)]; hex_of(seg, band) colours a face.
+    under: also add a flipped copy inside, in that colour (for thin shells like the canopy)."""
+    rings = []
+    for r, h in profile:
+        if r < 1e-6:
+            rings.append([bm.verts.new((0, 0, h))] * segs)
+        else:
+            rings.append([bm.verts.new((math.cos(i / segs * math.tau) * r, math.sin(i / segs * math.tau) * r, h)) for i in range(segs)])
+    made = []
+    for j in range(len(profile) - 1):
+        for i in range(segs):
+            i2 = (i + 1) % segs
+            vs = [rings[j][i], rings[j][i2], rings[j + 1][i2], rings[j + 1][i]]
+            uniq = []
+            for v in vs:
+                if v not in uniq:
+                    uniq.append(v)
+            f = bm.faces.new(uniq)
+            face_hex[f] = hex_of(i, j)
+            made.append(f)
+    if under:
+        for f in made:
+            g = bm.faces.new([bm.verts.new(v.co - Vector((0, 0, 0.03))) for v in reversed(f.verts)])   # under the shell
+            face_hex[g] = under
+    return made
+
+
+def _torus(bm, face_hex, R, r, nu, nv, hex_of, centre=(0, 0, 0)):
+    c = Vector(centre)
+    grid = [[bm.verts.new(c + Vector((math.cos(a) * (R + r * math.cos(b)), math.sin(a) * (R + r * math.cos(b)), r * math.sin(b))))
+             for b in (j / nv * math.tau for j in range(nv))] for a in (i / nu * math.tau for i in range(nu))]
+    for i in range(nu):
+        for j in range(nv):
+            f = bm.faces.new((grid[i][j], grid[(i + 1) % nu][j], grid[(i + 1) % nu][(j + 1) % nv], grid[i][(j + 1) % nv]))
+            face_hex[f] = hex_of(i, j)
+
+
+def _cyl(bm, face_hex, p0, p1, r, hexc, sides=8):
+    p0, p1 = Vector(p0), Vector(p1)
+    ax = (p1 - p0).normalized()
+    s = ax.orthogonal().normalized()
+    t = ax.cross(s)
+    ring = lambda p: [bm.verts.new(p + (s * math.cos(a) + t * math.sin(a)) * r) for a in (i / sides * math.tau for i in range(sides))]
+    a, b = ring(p0), ring(p1)
+    for i in range(sides):
+        f = bm.faces.new((a[i], a[(i + 1) % sides], b[(i + 1) % sides], b[i]))
+        face_hex[f] = hexc
+    for cap, rev in ((a, True), (b, False)):
+        f = bm.faces.new(list(reversed(cap)) if rev else cap)
+        face_hex[f] = hexc
+
+
+def _box(bm, face_hex, centre, size, hexc):
+    g = bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(centre) @ Matrix.Diagonal((*size, 1)), verts=g['verts'])
+    for f in {f for v in g['verts'] for f in v.link_faces}:
+        face_hex[f] = hexc
+
+
+def prop_umbrella(name='Umbrella'):
+    """Origin at the pole's foot; the browser's .15 tilt is left to the placement."""
+    bm, fh = bmesh.new(), {}
+    _cyl(bm, fh, (0, 0, -0.1), (0, 0, 3.25), 0.05, CHROME, sides=6)
+    prof = [(0, 3.15), (0.7, 3.05), (1.4, 2.8), (2.0, 2.45), (2.1, 2.35)]
+    _lathe(bm, fh, prof, 16, lambda i, j: HERO_PINK if i % 2 == 0 else WHITE, under='#E9DDE8')
+    bmesh.ops.create_uvsphere(bm, u_segments=6, v_segments=4, radius=0.08)   # finial
+    fin = [v for v in bm.verts if v.co.length < 0.09]
+    bmesh.ops.translate(bm, verts=fin, vec=(0, 0, 3.22))
+    for f in {f for v in fin for f in v.link_faces}:
+        fh[f] = HERO_PINK
+    return finish(name, bm, fh, outline=0.02, smooth_deg=30)
+
+
+def prop_towel(name='Towel'):
+    """1.4 x 2.6, six bands along its length, a rolled-up end for shape."""
+    bm, fh = bmesh.new(), {}
+    for k in range(6):
+        y0 = -1.3 + k * 2.6 / 6
+        _box(bm, fh, (0, y0 + 1.3 / 6, 0.01), (1.4, 2.6 / 6, 0.02), TOWEL_A if k % 2 == 0 else TOWEL_B)
+    _cyl(bm, fh, (-0.7, 1.32, 0.11), (0.7, 1.32, 0.11), 0.11, TOWEL_B, sides=8)
+    return finish(name, bm, fh, outline=0.012, smooth_deg=0)
+
+
+def prop_ball(name='BeachBall', r=0.5):
+    bm, fh = bmesh.new(), {}
+    prof = [(math.sin(a) * r, -math.cos(a) * r) for a in (k / 8 * math.pi for k in range(9))]
+    _lathe(bm, fh, prof, 12, lambda i, j: WHITE if j in (0, 7) else BALL[i // 2])
+    for v in bm.verts:
+        v.co.z += r
+    return finish(name, bm, fh, outline=0.015, smooth_deg=60)
+
+
+def prop_net(name='VolleyballNet'):
+    """Poles, a mesh of thin cords (double-sided) and the white top band; origin on the ground, centred."""
+    bm, fh = bmesh.new(), {}
+    for k in (-1, 1):
+        _cyl(bm, fh, (k * 2.7, 0, -0.1), (k * 2.7, 0, 2.8), 0.07, CHROME, sides=8)
+    w, h, z0 = 5.4, 1.0, 1.6
+    cord = 0.025
+    for i in range(19):                       # vertical cords
+        x = -w / 2 + i * w / 18
+        for sgn in (1, -1):
+            vs = [bm.verts.new((x - cord, 0, z0)), bm.verts.new((x + cord, 0, z0)), bm.verts.new((x + cord, 0, z0 + h)), bm.verts.new((x - cord, 0, z0 + h))]
+            f = bm.faces.new(vs if sgn > 0 else list(reversed(vs)))
+            fh[f] = NET
+    for j in range(5):                        # horizontal cords
+        z = z0 + j * h / 4
+        for sgn in (1, -1):
+            vs = [bm.verts.new((-w / 2, -0.003 * sgn, z - cord)), bm.verts.new((w / 2, -0.003 * sgn, z - cord)), bm.verts.new((w / 2, -0.003 * sgn, z + cord)), bm.verts.new((-w / 2, -0.003 * sgn, z + cord))]
+            f = bm.faces.new(vs if sgn > 0 else list(reversed(vs)))
+            fh[f] = NET
+    _box(bm, fh, (0, 0, 2.62), (5.4, 0.04, 0.1), WHITE)
+    return finish(name, bm, fh, outline=0.0, smooth_deg=0)
+
+
+def prop_buoy(name='Buoy'):
+    """Red buoy, white band, and its lamp as its own child object (Scenery.cs blinks it)."""
+    bm, fh = bmesh.new(), {}
+    prof = [(0, -0.6), (0.7, -0.5), (0.85, 0), (0.6, 0.6), (0.25, 1.6), (0, 1.7)]
+    _lathe(bm, fh, prof, 16, lambda i, j: BUOY)
+    _torus(bm, fh, 0.75, 0.1, 16, 6, lambda i, j: WHITE, centre=(0, 0, 0.35))
+    _cyl(bm, fh, (0, 0, 1.6), (0, 0, 1.7), 0.12, CHROME, sides=8)
+    body = finish(name, bm, fh, outline=0.03, smooth_deg=40)
+    lb, lh = bmesh.new(), {}
+    bmesh.ops.create_uvsphere(lb, u_segments=8, v_segments=6, radius=0.16)
+    for f in lb.faces:
+        lh[f] = LAMP
+    finish(name + '_Lamp', lb, lh, parent=body, loc=(0, 0, 1.78), outline=0.0)
+    return body
+
+
+def prop_swim_ring(kind='Aqua'):
+    bm, fh = bmesh.new(), {}
+    c = RING_COLS[kind]
+    _torus(bm, fh, 1.1, 0.45, 24, 10, lambda i, j: c if (i // 2) % 2 == 0 else WHITE)
+    return finish('SwimRing_' + kind, bm, fh, outline=0.03, smooth_deg=50)
+
+
+def build_props():
+    """Every prop at the origin in the 'Props' collection, and placed copies on the preview islands."""
+    col = bpy.data.collections.get('Props') or bpy.data.collections.new('Props')
+    if col.name not in scenery_col().children:
+        scenery_col().children.link(col)
+    made = [prop_umbrella(), prop_towel(), prop_ball(), prop_net(), prop_buoy()] + [prop_swim_ring(k) for k in RING_COLS]
+    stats = {}
+    for o in made:
+        for x in [o] + list(o.children_recursive):
+            for c in list(x.users_collection):
+                c.objects.unlink(x)
+            col.objects.link(x)
+        stats[o.name] = sum(len(p.vertices) - 2 for x in [o] + list(o.children_recursive) for p in x.data.polygons)
+    # templates out of the way; placed copies share their meshes
+    for o in made:
+        o.location = (0, 300, 0)
+    for o in [o for o in scenery_col().objects if o.name.startswith('Placed_')]:
+        bpy.data.objects.remove(o)
+
+    def place(src, x, y, z, rz=0.0, ry=0.0):
+        o = bpy.data.objects.new('Placed_' + src.name, src.data)
+        scenery_col().objects.link(o)
+        o.location, o.rotation_euler = (x, y, z), (0, ry, rz)
+        for m in src.modifiers:
+            md = o.modifiers.new(m.name, m.type)
+            md.thickness, md.offset, md.use_flip_normals, md.material_offset = m.thickness, m.offset, m.use_flip_normals, m.material_offset
+        for ch in src.children:
+            c = bpy.data.objects.new('Placed_' + ch.name, ch.data)
+            scenery_col().objects.link(c)
+            c.parent, c.location = o, ch.location
+        return o
+
+    O = {o.name: o for o in made}
+    d0, d1 = ISL[0], ISL[1]
+    at = lambda d, x, z, e=0.05: isH(d, x, z) - e
+    L0, L1 = LAYOUT[0], LAYOUT[1]
+    place(O['Umbrella'], L0 + 1.4, 1, at(d0, 1.4, -1), ry=-0.15)
+    place(O['Towel'], L0 + 2.4, -0.6, at(d0, 2.4, 0.6, -0.08), rz=0.4)
+    place(O['BeachBall'], L0 - 1.8, -2.2, at(d0, -1.8, 2.2, 0.08))   # origin at its foot
+    place(O['VolleyballNet'], L1, -2.5, at(d1, 0, 2.5))
+    # floats in the water between the islands (FloatY -1.6 vs IslandY -1.5: 0.1 under the island origin)
+    for k, (x, y, src) in enumerate([(-8, -9, 'Buoy'), (8.5, 7, 'Buoy'), (-9, 8, 'SwimRing_Aqua'),
+                                     (7, -10, 'SwimRing_Sun'), (20, 8, 'SwimRing_Pink'), (-26, 9, 'SwimRing_Sun')]):
+        place(O[src], x, y, -0.1, rz=k * 1.0)
+    return stats
