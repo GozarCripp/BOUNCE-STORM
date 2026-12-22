@@ -375,7 +375,7 @@ NAVY_COAT = '#1F2A55'
 SPLIT_Y = -0.01                     # front (-Y) / back boundary through the torso
 
 
-def hearts_mat(name='Boss1_Suit', base_hex=WHITE, heart_hex=PINK, scale=22.0, size=4.0):
+def hearts_mat(name='Boss1_Suit', base_hex=WHITE, heart_hex=PINK, scale=22.0, size=4.0, bake=False):
     """Toon cloth with a grid of small upright hearts in object space (implicit heart curve per cell)."""
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
@@ -429,7 +429,8 @@ def hearts_mat(name='Boss1_Suit', base_hex=WHITE, heart_hex=PINK, scale=22.0, si
     out = N('ShaderNodeOutputMaterial')
     L(dif.outputs[0], s2r.inputs[0]); L(s2r.outputs['Color'], ramp.inputs['Fac'])
     L(pick.outputs['Result'], shade.inputs['A']); L(ramp.outputs['Color'], shade.inputs['B'])
-    L(shade.outputs['Result'], em.inputs['Color']); L(em.outputs[0], out.inputs['Surface'])
+    L(pick.outputs['Result'] if bake else shade.outputs['Result'], em.inputs['Color'])   # bake: flat colour
+    L(em.outputs[0], out.inputs['Surface'])
     m.diffuse_color = PK['srgb'](base_hex)
     return m
 
@@ -589,10 +590,11 @@ def build_outfit():
     return {o.name: tri(o) for o in parts}
 
 
-def figure_sheet(path, views=(0, 35, 90, 180), size=(520, 900), tmp_dir=None, ortho=2.05, elev=0.0, aim_z=0.98):
+def figure_sheet(path, views=(0, 35, 90, 180), size=(520, 900), tmp_dir=None, ortho=2.05, elev=0.0, aim_z=0.98,
+                 root_name='Boss1'):
     """Full-figure toon renders around her (degrees, 0 = front), side by side in one PNG."""
     sc = bpy.context.scene
-    root = bpy.data.objects['Boss1']
+    root = bpy.data.objects[root_name]
     for n in ('FigCam', 'FigSun'):
         o = bpy.data.objects.get(n)
         if o:
@@ -607,12 +609,14 @@ def figure_sheet(path, views=(0, 35, 90, 180), size=(520, 900), tmp_dir=None, or
     sc.collection.objects.link(sun)
     sun.data.energy, sun.data.angle = 4, 0.0
     sun.rotation_euler = (math.radians(55), 0, math.radians(-30))
-    if sc.world is None:
-        sc.world = bpy.data.worlds.new('World')
-    sc.world.use_nodes = True
-    bg = sc.world.node_tree.nodes.get('Background')
-    if bg:
-        bg.inputs[0].default_value = PK['srgb']('#9FD8EF')
+    sun.data.use_shadow = False                       # flat toon bands, no self-shadow speckle on low meshes
+    w = bpy.data.worlds.get('Boss1_World') or bpy.data.worlds.new('Boss1_World')
+    w.use_nodes = True
+    w.node_tree.nodes.clear()
+    bg = w.node_tree.nodes.new('ShaderNodeBackground')
+    bg.inputs[0].default_value = PK['srgb']('#9FD8EF')
+    w.node_tree.links.new(bg.outputs[0], w.node_tree.nodes.new('ShaderNodeOutputWorld').inputs[0])
+    sc.world = w
     sc.camera = cam
     sc.render.engine = 'BLENDER_EEVEE'
     sc.view_settings.view_transform = 'Standard'
@@ -665,10 +669,10 @@ def _finish(name, bm, mats_, outline=0.006):
     return ob
 
 
-def battle_ring():
+def battle_ring(P='Boss1_', nu=48, nv=16, hull=48, parent=True):
     E = load('build_enemies.py')
     for o in list(bpy.data.objects):
-        if o.name.startswith(('Boss1_Ring', 'Boss1_Turret')):
+        if o.name.startswith((P + 'Ring', P + 'Turret')):
             m = o.data
             bpy.data.objects.remove(o)
             bpy.data.meshes.remove(m)
@@ -681,7 +685,7 @@ def battle_ring():
     bm = bmesh.new()
     # the float: striped, flattened torus
     n0 = len(bm.verts)
-    E['torus'](bm, R, r, 48, 16, zr, lambda i, j: PINKR if (i // 2) % 2 == 0 else GREY)
+    E['torus'](bm, R, r, nu, nv, zr, lambda i, j: PINKR if (i // (nu // 24)) % 2 == 0 else GREY)
     bm.verts.ensure_lookup_table()
     for v in bm.verts[n0:]:
         v.co.z = zr + (v.co.z - zr) * RING_SQUASH
@@ -707,16 +711,16 @@ def battle_ring():
         E['_merge'](bm, s_, WHITE_)
     # dark hull dish under the float, and a pink neon line round its rim
     s_ = bmesh.new()
-    PK['lathe'](s_, [(rr / 9 * k_hull, zr + y / 9) for rr, y in [(0, -2.8), (4, -2.6), (8.5, -1.8), (11.2, -.7), (11.8, -.1), (11, 0)]], 48)
+    PK['lathe'](s_, [(rr / 9 * k_hull, zr + y / 9) for rr, y in [(0, -2.8), (4, -2.6), (8.5, -1.8), (11.2, -.7), (11.8, -.1), (11, 0)]], hull)
     E['_merge'](bm, s_, DARK)
-    E['torus'](bm, RING_OUT - 0.02, 0.025, 48, 6, zr - 0.5 / 9, lambda i, j: NEON)
-    ring = _finish('Boss1_Ring', bm, ms)
+    E['torus'](bm, RING_OUT - 0.02, 0.025, hull, 6, zr - 0.5 / 9, lambda i, j: NEON)
+    ring = _finish(P + 'Ring', bm, ms)
     parts = [ring]
     for k, side in ((1, 'L'), (-1, 'R')):
         base = bmesh.new()
         PK['lathe'](base, [(r / 9, y / 9) for r, y in [(0, -1.6), (1.5, -1.6), (1.6, -1.2), (1.2, 0), (1.25, .3), (0, .4)]], 20,
                     mat_of=lambda i, j: CHR)
-        bo = _finish('Boss1_TurretBase.' + side, base, ms, 0.004)
+        bo = _finish(P + 'TurretBase.' + side, base, ms, 0.004)
         bo.location = (k * (RING_OUT + 0.12), 0, zr + 0.05)
         head = bmesh.new()                            # yaw part: its origin is the pivot Unity turns
         E['ellipsoid'](head, Vector((0, 0, .4 / 9)), (1.1 / 9, 1.1 / 9, .95 / 9), DARK, u=16, v=8)
@@ -732,14 +736,266 @@ def battle_ring():
                                 verts=m.verts)
             E['_merge'](head, m, NEON)
         E['ellipsoid'](head, Vector((0, -.98 / 9, .85 / 9)), (.26 / 9, .12 / 9, .26 / 9), NEON, u=10, v=5)   # glowing lens
-        ho = _finish('Boss1_Turret.' + side, head, ms, 0.004)
+        ho = _finish(P + 'Turret.' + side, head, ms, 0.004)
         ho.parent = bo
         ho.location = (0, 0, 0)
         parts += [bo, ho]
     root = bpy.data.objects['Boss1']
-    for o in parts:
+    for o in (parts if parent else []):
         if o.parent is None:
             o.parent = root
             o.matrix_parent_inverse = root.matrix_world.inverted()
     tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
     return {o.name: tri(o) for o in parts} | {'total': sum(tri(o) for o in parts)}
+
+
+
+# ================================================================ step 1d: game mesh
+# Low-poly copies in the `Game` collection, built with the player's game-mesh tools (build_player_game.py)
+# on her own preview shapes. Budget: <= 15k tris with the ring, <= 4 materials (skin, hair, gear atlas, ...).
+LEG_CUT = 0.62          # body below this sits inside the tube and hull: dropped (the browser's seated boss has no legs)
+ATLAS = 1024
+PATCHES = [PINK, NAVY_COAT, GOLD, WHITE, RING_PINK, RING_GREY, HULL_DARK, CHROME]   # right quarter, top to bottom
+
+
+def patch_uv(hex_):
+    i = PATCHES.index(hex_)
+    return (0.875, 1.0 - (i + 0.5) / len(PATCHES))
+
+
+def _uv_by_slot(ob, slot_hex, keep_slot=None):
+    """Flat atlas UV per face from its material slot (slot_hex[slot] -> patch); keep_slot keeps its unwrap."""
+    me = ob.data
+    if not me.uv_layers:
+        me.uv_layers.new(name='UVMap')
+    uvd = me.uv_layers.active.data
+    for p in me.polygons:
+        if p.material_index == keep_slot:
+            continue
+        uv = patch_uv(slot_hex[min(p.material_index, len(slot_hex) - 1)])
+        for li in p.loop_indices:
+            uvd[li].uv = uv
+
+
+def _game_body(G, target=2400, seed=5):
+    me = G['rest_mesh'](bpy.data.objects['Boss1_Body'])
+    ob = G['new_obj']('Game_Body', me)
+    G['activate'](ob)
+    bpy.ops.object.quadriflow_remesh(use_mesh_symmetry=True, use_preserve_sharp=False, use_preserve_boundary=False,
+                                     smooth_normals=True, mode='FACES', target_faces=target, seed=seed)
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.co.z < LEG_CUT for v in f.verts)], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+def _game_hair(G, res_div=3, bevel_res=1, cap=(24, 7)):
+    orig = H['strand']
+    H['strand'] = lambda pts, rad, res=6, **_: orig(pts, rad, res=max(1, res // res_div) if res > 3 else 1,
+                                                    bevel_res=bevel_res)
+    try:
+        parts = [H['build_cap'](n_around=cap[0], n_rows=cap[1])] + bangs() + [drill(s, steps=40)[0] for s in (1, -1)]
+    finally:
+        H['strand'] = orig
+    me = bpy.data.meshes.new('Game_Hair')
+    first = True
+    for b in parts:
+        t = bpy.data.meshes.new('t')
+        b.to_mesh(t)
+        b.free()
+        b2 = bmesh.new()
+        if not first:
+            b2.from_mesh(me)
+        b2.from_mesh(t)
+        b2.to_mesh(me)
+        b2.free()
+        bpy.data.meshes.remove(t)
+        first = False
+    me.transform(Matrix.Translation(CENTER))
+    for p in me.polygons:
+        p.use_smooth = True
+    return G['new_obj']('Game_Hair', me)
+
+
+def _strip(G, ob):
+    """A garment straight from garment(): drop its shells (one-sided cloth, outline in the game shader)."""
+    for md in list(ob.modifiers):
+        ob.modifiers.remove(md)
+    me = ob.data
+    name = ob.name.replace('Boss1_', 'Game_').split('.')[0]
+    me.name = name
+    bpy.data.objects.remove(ob)
+    return G['new_obj'](name, me)
+
+
+def _bake_hearts(G, suit, img, fabric):
+    """Unwrap the fabric faces into the left 3/4 of the atlas and bake the object-space hearts into it."""
+    me = suit.data
+    if not me.uv_layers:
+        me.uv_layers.new(name='UVMap')
+    G['activate'](suit)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bm = bmesh.from_edit_mesh(me)
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        f.select = f.index in fabric
+    bmesh.update_edit_mesh(me)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01, scale_to_bounds=True)
+    bm = bmesh.from_edit_mesh(me)
+    uvl = bm.loops.layers.uv.active
+    for f in bm.faces:
+        if f.index in fabric:
+            for lp in f.loops:
+                lp[uvl].uv = (lp[uvl].uv.x * 0.74, lp[uvl].uv.y)
+    bmesh.update_edit_mesh(me)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bake = hearts_mat('BAKE_hearts', bake=True)
+    tex = bake.node_tree.nodes.new('ShaderNodeTexImage')
+    tex.image = img
+    bake.node_tree.nodes.active = tex
+    saved = [sl.material for sl in suit.material_slots]
+    for sl in suit.material_slots:
+        sl.material = bake
+    sc = bpy.context.scene
+    old = sc.render.engine
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = 4
+    G['activate'](suit)
+    bpy.ops.object.bake(type='EMIT', margin=6, use_clear=True)
+    sc.render.engine = old
+    for sl, m in zip(suit.material_slots, saved):
+        sl.material = m
+    bpy.data.materials.remove(bake)
+
+
+def _paint_patches(G, img):
+    px = np.array(img.pixels[:]).reshape(ATLAS, ATLAS, 4)
+    q = int(ATLAS * 0.75)
+    n = len(PATCHES)
+    for i, h in enumerate(PATCHES):                   # row 0 at the top (v = 1)
+        y1 = ATLAS - int(ATLAS * i / n)
+        y0 = ATLAS - int(ATLAS * (i + 1) / n)
+        px[y0:y1, q:, :3] = G['to_srgb'](PK['srgb'](h)[:3])
+    px[..., 3] = 1.0
+    img.pixels[:] = px.ravel()
+
+
+def _skin_atlas(G):
+    face = bpy.data.images.load(os.path.join(TEX_DIR, 'boss1_face.png'), check_existing=True)
+    w, h = face.size
+    px = np.array(face.pixels[:]).reshape(h, w, 4)
+    skin = G['to_srgb'](PK['srgb'](SKIN)[:3])
+    a = px[..., 3:4]
+    rgb = px[..., :3] * a + skin * (1 - a)
+    out = bpy.data.images.get('boss1_skin_atlas') or bpy.data.images.new('boss1_skin_atlas', w, h)
+    out.scale(w, h)
+    out.pixels[:] = np.concatenate([rgb, np.ones_like(a)], axis=2).ravel()
+    G['save_image'](out, os.path.join(TEX_DIR, 'boss1_skin_atlas.png'))
+    return out
+
+
+def build_game():
+    G = load('build_player_game.py')
+    for o in list(G['col']().objects):
+        bpy.data.objects.remove(o)
+    b = _game_body(G)
+    G['cut_wrists'](b)
+    hl, hr_ = G['hands']()
+    hd = G['head']()
+    hair = _game_hair(G)
+    # garments cut from the low body, exactly like the preview ones (same rules, same push)
+    suit = _strip(G, swimsuit(b, [bpy.data.materials['Boss1_Suit'], bpy.data.materials['Boss1_Pink']]))
+    coat_ = _strip(G, coat(b, [bpy.data.materials['Boss1_Navy'], bpy.data.materials['Boss1_Gold']]))
+    acc = [G['accessory']('Boss1_Cap', 'Game_Cap', decimate=0.55)]
+    acc += [G['accessory'](f'Boss1_Bow.{s}', f'Game_Bow.{s}', decimate=0.45) for s in 'LR']
+    acc += [G['accessory'](f'Boss1_Epaulette.{s}', f'Game_Epaulette.{s}', decimate=0.6) for s in 'LR']
+    low = battle_ring(P='LowRing_', nu=32, nv=10, hull=32, parent=False)
+    ring = [G['accessory']('LowRing_Ring', 'Game_Ring')]
+    for s in 'LR':
+        ring += [G['accessory'](f'LowRing_TurretBase.{s}', f'Game_TurretBase.{s}'),
+                 G['accessory'](f'LowRing_Turret.{s}', f'Game_Turret.{s}', decimate=0.7)]
+    G['drop_hidden_skin'](b, [suit])
+    G['drop_hidden_skin'](b, [coat_], reach=0.04)
+    G['drop_head_under_cap'](hd)
+    G['tuck_skin'](b, suit)
+    G['tuck_skin'](b, suit)
+    # one gear atlas: baked hearts on the left, solid colour patches on the right
+    old = bpy.data.images.get('boss1_gear_atlas')
+    if old:
+        bpy.data.images.remove(old)
+    img = bpy.data.images.new('boss1_gear_atlas', ATLAS, ATLAS)
+    fabric = {p.index for p in suit.data.polygons if p.material_index == 0}
+    _uv_by_slot(suit, [WHITE, PINK], keep_slot=0)
+    _uv_by_slot(coat_, [NAVY_COAT, GOLD])
+    _uv_by_slot(acc[0], [WHITE, NAVY_COAT, GOLD, PINK])
+    for o in acc[1:3]:
+        _uv_by_slot(o, [PINK])
+    for o in acc[3:5]:
+        _uv_by_slot(o, [GOLD])
+    for o in ring:                                    # ring slots: ring pink, grey, white, hull, chrome, neon
+        _uv_by_slot(o, [RING_PINK, RING_GREY, WHITE, HULL_DARK, CHROME, PINK])
+    m_skin = G['toon']('Game_Skin', image=_skin_atlas(G))
+    m_hair = G['toon']('Game_Hair', hex_=HAIR)
+    m_gear = G['toon']('Game_Gear', image=img)
+    for o in (b, hl, hr_):
+        G['set_mat'](o, m_skin)
+        G['flat_uv'](o, G['SKIN_UV'])
+    G['set_mat'](hd, m_skin)
+    G['set_mat'](hair, m_hair)
+    for o in [suit, coat_] + acc + ring:
+        G['set_mat'](o, m_gear)
+    _bake_hearts(G, suit, img, fabric)                # after the gear material is on (baking earlier came out blank)
+    _paint_patches(G, img)
+    G['save_image'](img, os.path.join(TEX_DIR, 'boss1_gear_atlas.png'))
+    # the turret heads keep their pivot: re-centre on the preview object's origin
+    for s in 'LR':
+        for n in (f'Game_TurretBase.{s}', f'Game_Turret.{s}'):
+            o = bpy.data.objects[n]
+            piv = bpy.data.objects[n.replace('Game_', 'LowRing_')].matrix_world.translation.copy()
+            o.data.transform(Matrix.Translation(-piv))
+            o.location = piv
+    for o in list(bpy.data.objects):
+        if o.name.startswith('LowRing_'):
+            m = o.data
+            bpy.data.objects.remove(o)
+            bpy.data.meshes.remove(m)
+    obs = [o for o in G['col']().objects if o.type == 'MESH']
+    tri = G['tris']
+    mats = sorted({sl.material.name for o in obs for sl in o.material_slots})
+    return {'tris': {o.name: tri(o) for o in obs}, 'total': sum(tri(o) for o in obs), 'materials': mats}
+
+
+
+def game_sheet(path, outline=0.004, **kw):
+    """figure_sheet of the game mesh only: preview hidden, render-only outline shells on the game objects."""
+    G = load('build_player_game.py')
+    game = [o for o in G['col']().objects if o.type == 'MESH']
+    root = bpy.data.objects.get('Boss1_Game') or bpy.data.objects.new('Boss1_Game', None)
+    if root.name not in G['col']().objects:
+        G['col']().objects.link(root)
+    for o in game:
+        if o.parent is None:
+            o.parent = root
+    sc = bpy.context.scene
+    hidden = [o for o in sc.objects if not o.hide_render and o not in game and o.type == 'MESH']
+    om = PK['outline_mat']()
+    for o in hidden:
+        o.hide_render = True
+    for o in game:
+        o.data.materials.append(om)
+        md = o.modifiers.new('PREVIEW_Outline', 'SOLIDIFY')
+        md.thickness, md.offset, md.use_flip_normals, md.material_offset = outline, 1, True, 10
+    try:
+        figure_sheet(path, root_name='Boss1_Game', **kw)
+    finally:
+        for o in game:
+            o.modifiers.remove(o.modifiers['PREVIEW_Outline'])
+            o.data.materials.pop()
+        for o in hidden:
+            o.hide_render = False
+    return path
