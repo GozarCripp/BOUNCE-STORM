@@ -73,7 +73,12 @@ Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: 
   - [x] Saucer drone (spinning rotor): `build_enemies.py` → `enemies.blend`; browser silhouette (violet disc, pink neon band, pink dome, chrome 3-blade rotor) plus a cute single eye facing the player and aqua/sunshine deck bulbs; 1,384 tris; `Art/Enemies/Saucer.fbx` on `Toon_VertexColour`, swapped into `Prefabs/Enemies/Saucer.prefab` (`Visual`, Spinner = `Saucer_Rotor`); renders `enemy_saucer_v1.png` (Blender), `enemy_saucer_unity_v1.png`
   - [x] Flamingo float: browser shapes (striped ring, body, folded wings, tail, S-neck, cream beak with dark tip) plus big anime eyes and blush; ring stripes in hero pink `#FF3D8B` so the body reads apart; 1,314 tris; `Art/Enemies/Flamingo.fbx` swapped into `Prefabs/Enemies/Flamingo.prefab`; renders `enemy_flamingo_v1.png`, `enemy_flamingo_unity_v1.png`
   - [x] Beach-ball turret (spinning ball): browser shapes (violet-and-chrome bowl, chrome ring, twin cannons with sunshine neon muzzles, 6-panel ball with white caps) plus grumpy-cute eyes and brows on the ring; 1,332 tris; `Art/Enemies/BeachBallTurret.fbx` (ball is its own `BeachBall` object) swapped into `Prefabs/Enemies/Beach-ball turret.prefab`, Spinner = `BeachBall`; renders `enemy_turret_v1.png`, `enemy_turret_unity_v1.png`
-- [ ] Boss 1 model
+- [ ] Boss 1 model: Admiral Aqua-Zeta (art bible §6), on the shared player body and skeleton; steps David approves with renders (source `art/blender/boss1.blend`, script `art/blender/build_boss1.py`):
+  - [x] 1a Head: smug face (half-lidded teal eyes, one brow up, wide closed smile; `art/textures/boss1_face.png`), swept parted bangs, pale-blonde `#F2E3A6` drill twin tails (tight tapering coils) with pink bows, admiral cap (white top, navy band and peak, gold cord, pink heart badge) tilted back; skin `#F0C3A0` on the shared body; head sheets hide the body until the outfit exists; `art/renders/boss1_head_v1.png`
+  - [ ] 1b Outfit: white racerback one-piece with pink `#FF2D95` hearts, short navy admiral coat on the shoulders, gold epaulettes
+  - [ ] 1c Battle-ring float (pink ring `#FF7AC8`) with turrets
+  - [ ] 1d Game mesh (≤ 15k tris with the ring) skinned to `PlayerSkeleton`; twin-tail spring bones
+  - [ ] 1e Intro power pose render; FBX into Unity, swapped into `Boss.prefab`
 - [ ] Islands, palms, props
 - [ ] Remind David: get the Android phone for Phase 3's waiting items, then do those before Phase 6
 
