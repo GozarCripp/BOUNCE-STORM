@@ -1,6 +1,10 @@
 # BOUNCE STORM — handoff for the next session (2026-12-22)
 
 Read `CLAUDE.md`, `GAME_DESIGN.md` and `TODO.md` first; this file only says where things stand right now.
+
+> **📱 REMIND DAVID FIRST: the phone.** He gets his Android phone on 2026-12-23. Open the session by asking
+> whether he has it. If yes, the phone items come next, before anything else: Phase 3's install and controls
+> test, 60 fps and the mobile audit, plus Phase 1's balance check on the phone.
 Two sessions have been running side by side: a **code** session (Unity gameplay, follows TODO) and an
 **art** session (Blender models in `art/`, then into Unity). Either can pick up from here.
 
@@ -56,7 +60,7 @@ Two sessions have been running side by side: a **code** session (Unity gameplay,
 
 ## Waiting on David
 1. **The phone:** Phase 1's phone balance check and Phase 3's device test, 60 fps and mobile audit all wait on
-   an Android phone, and they come before Phase 6. Reminded 2026-12-22.
+   an Android phone, and they come before Phase 6. David has it from 2026-12-23: remind him at the start.
 2. **Slow-mo posing vs. rating:** David asked for "pin-up poses on the slo-mo"; the design keeps Teen 12+ with no
    camera close-ups on bodies (dramatic power poses framed on face and whole pose). Changing it changes the
    rating: David's call.
@@ -72,6 +76,7 @@ Two sessions have been running side by side: a **code** session (Unity gameplay,
 ## Paste-ready prompt for the next session
 ```text
 Read CLAUDE.md, GAME_DESIGN.md, TODO.md and NEXT_SESSION.md first.
+Remind me about the phone first (I should have it now); if I do, the phone items come next.
 Do the first unticked TODO item that doesn't wait on a phone, unless I name another.
 Drive Unity with the unity CLI as CLAUDE.md says (open the project with `unity projects open .` from unity/ if it isn't running). Blender is open with the MCP add-on if you need it.
 Never commit art/reference/. Pull before saving Stage.unity.
