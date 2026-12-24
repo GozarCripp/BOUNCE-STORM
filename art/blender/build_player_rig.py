@@ -364,7 +364,11 @@ def build_step2():
 
 def fix_hair_weights(skel=None, hair='Player_Hair', reach=0.08):
     """Ponytail strands blend smoothly along the 4 ponytail bones by how far down the chain they sit;
-    everything else in the hair is rigid to the Head (auto heat weights stray on thin strands)."""
+    everything else in the hair is rigid to the Head (auto heat weights stray on thin strands).
+    A clump is taken whole: the hair is separate mesh islands (cap, bangs, locks, three ponytail clumps), and
+    an island counts as ponytail when most of it lies along the chain. Deciding vertex by vertex left the
+    outer side of the thick clumps (further than `reach` from the chain) pinned to the Head, so a strand stayed
+    behind when the tail swung far (found making the app icon, 2026-12-24)."""
     skel = skel or bpy.data.objects['PlayerSkeleton']
     ob = bpy.data.objects[hair]
     bones = skel.data.bones
@@ -374,9 +378,8 @@ def fix_hair_weights(skel=None, hair='Player_Hair', reach=0.08):
     ob.vertex_groups.clear()
     groups = {n: ob.vertex_groups.new(name=n) for n in names}
     head_y = (skel.matrix_world @ bones['Head'].head_local).y
-    n_tail = 0
-    for v in ob.data.vertices:
-        p = ob.matrix_world @ v.co
+
+    def along(p):
         best = None
         for i in range(4):
             a, b = pts[i], pts[i + 1]
@@ -384,10 +387,39 @@ def fix_hair_weights(skel=None, hair='Player_Hair', reach=0.08):
             t = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
             d = (a + ab * t - p).length
             if best is None or d < best[0]:
-                best = (d, i, t)
-        d, i, t = best
-        s = i + t                                     # 0 at the tie, 4 at the tip
-        if d > reach or p.y < head_y + 0.05 or s < 0.02:
+                best = (d, i + t)
+        return best                                   # distance from the chain, place on it (0 tie .. 4 tip)
+
+    verts = ob.data.vertices
+    link = {v.index: [] for v in verts}
+    for e in ob.data.edges:
+        a, b = e.vertices
+        link[a].append(b)
+        link[b].append(a)
+    seen, tail_verts = set(), set()
+    for v in verts:
+        if v.index in seen:
+            continue
+        island, stack = [], [v.index]
+        seen.add(v.index)
+        while stack:
+            i = stack.pop()
+            island.append(i)
+            for j in link[i]:
+                if j not in seen:
+                    seen.add(j)
+                    stack.append(j)
+        near = 0
+        for i in island:
+            p = ob.matrix_world @ verts[i].co
+            d, s = along(p)
+            near += not (d > reach or p.y < head_y + 0.05 or s < 0.02)
+        if near * 2 > len(island):
+            tail_verts.update(island)
+    n_tail = 0
+    for v in verts:
+        d, s = along(ob.matrix_world @ v.co)
+        if v.index not in tail_verts or s < 0.02:
             groups['Head'].add([v.index], 1.0, 'REPLACE')
             continue
         n_tail += 1
