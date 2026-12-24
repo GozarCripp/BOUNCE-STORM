@@ -94,6 +94,8 @@ namespace BounceStorm.Gameplay
 
         void Awake()
         {
+            Application.targetFrameRate = 60;   // Android runs at 30 fps unless told otherwise
+
             // The saved mode applies at the start of each run (scene load).
             Difficulty.Set(Difficulty.LoadEasy(), Difficulty.Current.Stage);
             NextRunEasy = Difficulty.Current.Easy;
