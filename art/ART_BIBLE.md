@@ -47,12 +47,12 @@ Every character must read on both the day (light blue) and night (dark violet) w
 - Each character = base body + **head/hair mesh** + **costume mesh** + **palette**.
 - **Costumes = swappable meshes and palettes on the same skeleton** (see §7 for the decided system).
   Each costume is its own skinned mesh, so it can be swapped in Unity without re-rigging.
-- Bones for physics: hair chains (3–8 bones each), ponytail/twin-tail roots, small bust and hip spring bones, swimsuit ruffles.
+- Bones for physics: hair chains (3–8 bones each), ponytail/twin-tail roots, small bust and hip spring bones, swimsuit ruffles; soft-body end bones on thighs, calves, hips, belly and upper arms (`build_player_soft.py`; a standing character gets 9, Boss 1 in her ring gets the 2 upper-arm ones, 66 bones).
 
 ## 5. Mobile budgets
 | Asset | Triangles | Materials | Bones | Texture |
 |---|---|---|---|---|
-| Player character | ≤ 8k | ≤ 4 | ≤ 60 | one 512² atlas (eyes 256²) |
+| Player character | ≤ 8k | ≤ 4 | ≤ 69 (60 + 9 soft-body bones, David 2026-12-24) | one 512² atlas (eyes 256²) |
 | Boss (close-up size) | ≤ 15k incl. float ring | ≤ 6 | ≤ 70 | 1024² atlas |
 | Enemy | ≤ 1.5k | ≤ 2 | ≤ 10 | flat colors |
 | Prop | ≤ 800 | 1 | – | flat colors |
