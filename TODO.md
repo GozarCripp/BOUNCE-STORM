@@ -60,6 +60,8 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 - [ ] Vibrate when the player character is hit (the build already has VIBRATE)
 - [ ] Settings menu (from pause, later from the title): sound on/off, vibration on/off, and drag sensitivity 1 to 5 where 1 = 1:1 with the thumb and 5 = 2× (saved; default to today's feel)
 - [ ] Placeholder app icon and name check so David can find the game on the phone (it shows as "BOUNCE STORM" with Unity's default icon); art session makes the icon, final icon stays in Phase 10
+  - [x] Art: icon files (2026-12-24): her face, aqua visor and ponytail on a bright-water sunburst, white sticker edge, rendered from the game mesh by `art/blender/build_icon.py` (runs in background Blender); `unity/Assets/_Game/Art/Icon/AppIcon_1024.png` (1024×1024), `AppIcon_Adaptive_Foreground.png` and `AppIcon_Adaptive_Background.png` (432×432, head and ponytail inside the 66 dp safe circle); preview with launcher masks and 48 px sizes: `art/renders/app_icon_v1.png`
+  - [ ] Code session: assign the three files in Player Settings (Android adaptive + legacy/default icon), rebuild, check the name and icon on the phone
 
 ## Phase 4 — Art (Blender, toon-shaded, cute anime)
 Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: `art/ART_BIBLE.md`; posing and rigging: `reports/Dramatic character posing in Blender.md`.
