@@ -49,8 +49,8 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 ## Phase 3 — Mobile
 - [x] Portrait safe-area layout, on-screen bomb and pause buttons
 - [x] Android build (APK) and Device Simulator check on common phone shapes
-- [ ] Install and test on a real Android phone: controls feel, pause on leaving the app, saves
-  - 2026-12-24: installed over USB on David's moto g stylus (2026) (Android 16, 1220×2712, up to 120 Hz) and it runs; the build is `unity build . --profile Android --output Builds/BounceStorm.apk` (profile `Assets/Settings/Build Profiles/Android.asset`), installed with the `adb` in Unity's bundled SDK. Controls: "dragging feels alright" (he wants a sensitivity setting, see Phase 3b). Looks: "really good". Still to confirm: pause on leaving the app, and the high score surviving a close and reopen.
+- [x] Install and test on a real Android phone: controls feel, pause on leaving the app, saves
+  - Done 2026-12-24: installed over USB on David's moto g stylus (2026) (Android 16, 1220×2712, up to 120 Hz) and it runs; the build is `unity build . --profile Android --output Builds/BounceStorm.apk` (profile `Assets/Settings/Build Profiles/Android.asset`), installed with the `adb` in Unity's bundled SDK. Controls: "dragging feels alright" (he wants a sensitivity setting, see Phase 3b). Looks: "really good". Pause on leaving the app and the high score surviving a close and reopen both hold (David).
 - [ ] Hold 60 fps on the phone (profile, optimize)
 - [ ] Ponytail audit focused on mobile: per-frame allocations, shader and post-processing cost (keep bloom on mobile?), slow paths; 3:4 tablets see less of the field ahead (width is locked) and the BOMB button covers more of it; the AI-assistant package's shaders end up in the build; the sky shader's pow() warning; the clouds look blocky on the phone (2026-12-24 screenshot); David picks the fixes
 
