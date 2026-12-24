@@ -12,7 +12,7 @@ from mathutils import Vector, Matrix, Quaternion
 
 FPS = 30
 AXES = {'X': Vector((1, 0, 0)), 'Y': Vector((0, 1, 0)), 'Z': Vector((0, 0, 1))}
-SKIP = ('Ponytail', 'TwinTail', 'Breast', 'Twist')      # spring bones and helpers: Unity drives these, never keyed
+SKIP = ('Ponytail', 'TwinTail', 'Breast', 'Twist', 'Soft')     # spring bones and helpers: Unity drives these, never keyed
 
 
 def _axis(a):

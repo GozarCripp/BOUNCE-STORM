@@ -5,7 +5,7 @@ Run inside Blender (player.blend):
     ns['export']()
 
 What goes out:
-  * PlayerSkeleton (60 bones, Unity HumanBodyBones names, root Hips), rest pose (T-pose)
+  * PlayerSkeleton (69 bones: 60 with Unity HumanBodyBones names, root Hips, plus 9 Soft* end bones), rest pose (T-pose)
   * one skinned mesh "Player" (all Game_* parts joined, 3 materials: Game_Skin, Game_Hair, Game_Outfit)
   * no animation, no leaf bones, no Rigify control rig
 Textures are copied next to the FBX in Textures/ so Unity finds them by name.
