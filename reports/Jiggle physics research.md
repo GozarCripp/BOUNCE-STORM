@@ -2,6 +2,14 @@
 
 How Japanese studios make characters move softly, and what BOUNCE STORM should do. Researched 2026-12-24.
 
+## David's decision (2026-12-24)
+
+- **Option 1**, with about 70 bones on the player.
+- Soft-body jiggle runs **only on the boss and in player close-ups**, not on the player during normal play. Her hair keeps moving everywhere.
+- The kicks, the 2 or 4 bones check and the final tuning move to late in development. The slow-motion smoothing stays with option 1, because the close-ups are the slow-motion replays.
+
+`TODO.md` has the current steps. Where they differ from this report, follow `TODO.md`.
+
 ## Short version
 
 - **Studios mostly use many small extra bones, not a simulated layer of fat.** Each bone moves one soft area a little. The closest match to us is *Gakuen Idolmaster*, a mobile game whose characters have bones on the thighs, calves and upper arms that *slide* rather than swing.

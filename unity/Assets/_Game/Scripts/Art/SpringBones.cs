@@ -7,7 +7,8 @@ namespace BounceStorm.Art
     /// Light spring-bone physics for the ponytail and the toned-down chest bounce.
     /// Each root bone and its first-child chain lag behind the body and spring back to their rest pose.
     /// Runs after the Animator (LateUpdate), at a fixed 60 Hz substep so it behaves the same at any frame
-    /// rate, on scaled time so it slows down with the slow-mo. maxAngle caps how far a bone can swing.
+    /// rate, on scaled time so it slows down with the slow-mo. The drawn pose is blended between the last two
+    /// steps, so slow-mo stays smooth (at 0.2x there are only 12 steps a second). maxAngle caps the swing.
     /// </summary>
     [DefaultExecutionOrder(10000)]
     public class SpringBones : MonoBehaviour
@@ -44,6 +45,7 @@ namespace BounceStorm.Art
             public Vector3 axis;      // local direction of the tail
             public float length;
             public Vector3 tail, prevTail;
+            public Quaternion pose, prevPose;   // local rotation after the last two steps
         }
 
         readonly List<Joint> joints = new List<Joint>();
@@ -72,6 +74,7 @@ namespace BounceStorm.Art
                     {
                         bone = b, restLocal = b.localRotation, axis = local.normalized,
                         length = Vector3.Distance(b.position, tail), tail = tail, prevTail = tail,
+                        pose = b.localRotation, prevPose = b.localRotation,
                     });
                 }
             }
@@ -86,7 +89,7 @@ namespace BounceStorm.Art
 
         void LateUpdate() => Advance(Time.deltaTime);
 
-        /// <summary>Advance the simulation by dt seconds in fixed 60 Hz steps.</summary>
+        /// <summary>Advance by dt seconds in fixed 60 Hz steps, then draw the pose between the last two.</summary>
         public void Advance(float dt)
         {
             accumulator = Mathf.Min(accumulator + dt, Step * 4f);   // don't spiral after a hitch
@@ -95,6 +98,8 @@ namespace BounceStorm.Art
                 accumulator -= Step;
                 Simulate(Step);
             }
+            float blend = accumulator / Step;
+            foreach (var j in joints) j.bone.localRotation = Quaternion.Slerp(j.prevPose, j.pose, blend);
         }
 
         void Simulate(float dt)
@@ -128,6 +133,8 @@ namespace BounceStorm.Art
                 j.prevTail = j.tail;
                 j.tail = next;
                 j.bone.rotation = Quaternion.FromToRotation(restDir, next - pos) * restRot;
+                j.prevPose = j.pose;
+                j.pose = j.bone.localRotation;
             }
         }
     }
