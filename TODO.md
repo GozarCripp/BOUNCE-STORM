@@ -34,7 +34,8 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
   - [x] Balance 2: new wave shapes: lines that cross from the sides, enemies that sweep down the centre
     - Done 2026-12-21: **crossers** (a saucer line flying straight across low down, beside her) and **swoopers** (a chain diving in a U down to her row; Easy stays above her). Side saucers keep firing low down but never within 90 px of her. New mix: line 20%, column 10%, flamingo 15%, turret 10%, crossers 25%, swoopers 20%; `WaveSpawner.SideWaves` off gives the browser mix back. Probe, camper over 10 runs, browser waves → new: hit 0/10 → 2/10, grazes 0.05 → 0.13 per second, pushed from the middle 2.3 → 5.1 units. Deliberately not tuned until the instant-reflex bot dies (that would be too hard for people): David judges on the phone.
   - [x] ~~Balance 3 (only if the probe and David still find it easy): waves from behind, with a warning first~~ Not needed: David's play-test after Balance 2 (2026-12-21): "plays very well". Revisit only if the phone check says otherwise.
-  - [ ] Balance check on the phone (waiting for a phone)
+  - [x] Balance check on the phone
+    - Done 2026-12-24 on David's moto g stylus (2026): "Balance is good. It gets really difficult... the game is really balanced. I like where it's at." Bosses feel like a slog, more so after a couple of hits, but he accepts that for Arcade ("put another quarter in"): no change now; revisit boss length only if it comes up again.
 
 ## Phase 2 — Port the look
 - [x] Water shader matching the browser version (top priority, keep it as is)
@@ -48,9 +49,17 @@ Rule: one item at a time. Finish it, tick it, commit, then start the next one.
 ## Phase 3 — Mobile
 - [x] Portrait safe-area layout, on-screen bomb and pause buttons
 - [x] Android build (APK) and Device Simulator check on common phone shapes
-- [ ] Install and test on a real Android phone: controls feel, pause on leaving the app, saves (waiting for a phone: skip until David has one; he expects one by the end of Phase 4)
-- [ ] Hold 60 fps on the phone (profile, optimize) (waiting for a phone)
-- [ ] Ponytail audit focused on mobile (waiting for a phone): per-frame allocations, shader and post-processing cost (keep bloom on mobile?), slow paths; 3:4 tablets see less of the field ahead (width is locked) and the BOMB button covers more of it; the AI-assistant package's shaders end up in the build; the sky shader's pow() warning; David picks the fixes
+- [ ] Install and test on a real Android phone: controls feel, pause on leaving the app, saves
+  - 2026-12-24: installed over USB on David's moto g stylus (2026) (Android 16, 1220×2712, up to 120 Hz) and it runs; the build is `unity build . --profile Android --output Builds/BounceStorm.apk` (profile `Assets/Settings/Build Profiles/Android.asset`), installed with the `adb` in Unity's bundled SDK. Controls: "dragging feels alright" (he wants a sensitivity setting, see Phase 3b). Looks: "really good". Still to confirm: pause on leaving the app, and the high score surviving a close and reopen.
+- [ ] Hold 60 fps on the phone (profile, optimize)
+- [ ] Ponytail audit focused on mobile: per-frame allocations, shader and post-processing cost (keep bloom on mobile?), slow paths; 3:4 tablets see less of the field ahead (width is locked) and the BOMB button covers more of it; the AI-assistant package's shaders end up in the build; the sky shader's pow() warning; the clouds look blocky on the phone (2026-12-24 screenshot); David picks the fixes
+
+## Phase 3b — Phone play-test follow-ups (David, 2026-12-24)
+- [ ] Remove the INTERNET permission from the Android build (the game is offline; Unity adds it by default and the build has INTERNET + VIBRATE): find what pulls it in, strip it, check with `adb shell dumpsys package com.bouncestorm.game`
+- [ ] Hit and pickup sounds: audible feedback when her shots hit, when an enemy dies, when she picks an item up and when she is hit (placeholder sounds we make ourselves or CC0; "a large part of bullet hell is screen management", so the ears must carry what the eyes can't)
+- [ ] Vibrate when the player character is hit (the build already has VIBRATE)
+- [ ] Settings menu (from pause, later from the title): sound on/off, vibration on/off, and drag sensitivity 1 to 5 where 1 = 1:1 with the thumb and 5 = 2× (saved; default to today's feel)
+- [ ] Placeholder app icon and name check so David can find the game on the phone (it shows as "BOUNCE STORM" with Unity's default icon); art session makes the icon, final icon stays in Phase 10
 
 ## Phase 4 — Art (Blender, toon-shaded, cute anime)
 Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: `art/ART_BIBLE.md`; posing and rigging: `reports/Dramatic character posing in Blender.md`.
@@ -85,6 +94,13 @@ Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: 
   - [x] b Palms: the browser's palm (`mkPalm`: curved trunk 0.4→0.2 thick leaning 1.7 out over 6.1 high, 9 fronds at its angles, 3 coconuts) as a toon model: banded trunk swelling at each ring (two warm browns), fronds with sawtooth leaflets, a light midrib and a darker underside, coconuts; `Palm` > `Palm_Crown` > `Palm_Frond1-9`, each frond its own object pivoting at the crown, ready to sway; 1.5k tris; planted at the browser's 5 spots (scale and turn) on the preview islands; `art/renders/palm_v1.png`, `palms_islands_v1.png`
   - [x] c Props and floats, the browser's at its sizes and spots: pink/white striped umbrella on a chrome pole with a finial (280 tris), yellow/blue towel with a rolled end (100), six-gore beach ball (168), volleyball net with real cords and a white top band (164), red buoy with a white band and its lamp as a child `Buoy_Lamp` for the blink (428), swim rings in aqua, sunshine and pink (480 each); origins at their feet; `Props` collection in scenery.blend; `art/renders/props_v1.png`, `props_close_v1.png`
   - [x] d Into Unity (David 2026-12-22): 12 FBXs in `Art/Scenery/` (`export_all()`, axis conversion on Unity's side so the palm's crown/frond hierarchy survives) on Toon_VertexColour (`art/unity/import_scenery.cs`); `art/unity/swap_scenery.cs` replaces the procedural sand, palms, umbrella, towel, ball, net, rocks, buoys and swim rings under `Scenery` in `Stage.unity` at the browser placements the scene already had, each model in a wrapper with the placement and a z-mirror; buoy lamps re-linked so they still blink; refuses to run on unsaved scene changes and is safe to rerun; `Scenery.cs` unchanged; renders `art/renders/scenery_unity_island1_v1.png`, `scenery_unity_island2_v1.png`, `scenery_unity_game_v1.png`
+- [ ] Character animation so nobody stands in a saved pose (David 2026-12-24: "not just T-posing the entire time"); art session, clips made in Blender on the shared skeleton and imported as Humanoid clips:
+  - [ ] Player: idle bob on the hoverboard, lean left/right with movement, hit flinch, defeat
+  - [ ] Boss 1: idle in the ring, intro power pose (from `intro_pose()`), hit, defeat
+  - [ ] Code session: Animator controllers and the hooks that drive them (after the player model is in the game)
+- [ ] Jiggle physics, next level (David 2026-12-24): softer, more human secondary motion than one spring bone per area, still toned down and Teen 12+
+  - [ ] Deep research report on how Japanese studios do it (bone chains, spring/collider setups, "fat layer" helper meshes, blend shapes, tooling) → `reports/`
+  - [ ] David picks an approach from the report; then split into mesh/rig steps (art) and runtime steps (`SpringBones.cs`, code)
 - [x] Remind David: get the Android phone for Phase 3's waiting items, then do those before Phase 6 (reminded 2026-12-22; the items themselves stay open in Phases 1 and 3)
 
 ## Phase 5 — Feature: power-ups
