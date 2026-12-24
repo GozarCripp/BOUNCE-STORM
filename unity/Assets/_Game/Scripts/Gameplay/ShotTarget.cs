@@ -31,6 +31,7 @@ namespace BounceStorm.Gameplay
 
         public event Action<ShotTarget, float> Damaged;   // target, damage
         public event Action<ShotTarget> Destroyed;
+        public static event Action<ShotTarget> AnyDamaged;   // every target: sound hooks in here
 
         float _flash;
         MaterialPropertyBlock _mpb;
@@ -66,6 +67,7 @@ namespace BounceStorm.Gameplay
             _flash = FlashTime;
             SetFlash(true);
             Damaged?.Invoke(this, damage);
+            AnyDamaged?.Invoke(this);
             if (Health <= 0f)
                 Destroyed?.Invoke(this);
         }
