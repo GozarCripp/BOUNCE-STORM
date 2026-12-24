@@ -168,5 +168,6 @@ Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: 
 - [ ] Google Play developer account ($25) + internal test track
 - [ ] Apple developer account ($99/yr) + iOS build via Mac or Unity cloud build
 - [ ] Jiggle tune-up, late in development (David 2026-12-24; needs Phase 4's soft bones first): add `Kick(direction, strength)` to `SpringBones.cs` and fire it on boss damage, and on hits and bombs in close-ups, delayed with distance from the impact; compare Mobile skin weights 2 vs 4 bones on the phone (looks and GPU time); final feel pass on the per-area settings with David
+- [ ] Chest softness check, late in development (David 2026-12-24: the chest bones "look fine for now, we can do that later if needed"): the chest is not in the fat layer, so `LeftBreast` / `RightBreast` keep their hand-set weights. Look at the chest next to the nine soft bones in a close-up; if it reads stiffer or stronger than the thighs and arms, add a chest area to `AREAS` in `art/blender/build_player_soft.py` (about 6 mm, never more than the thighs), reweight the two bones from it, render limit poses and re-export
 - [ ] Ponytail audit before release: bugs and risks (save data, purchases if any, pause/focus loss mid-run, edge cases); fix what David picks
 - [ ] Submit to both stores
