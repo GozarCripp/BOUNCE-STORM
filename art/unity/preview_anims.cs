@@ -13,6 +13,10 @@ var sets = new[] {
      cam: new Vector3(-3.3f, 1.9f, -3.9f), look: new Vector3(0.05f, 0.78f, 0.05f), fov: 30.2f, h: 420),
     (name: "boss1", dir: "Assets/_Game/Art/Characters/Boss1", prefab: "Boss1_Model.prefab",
      cam: new Vector3(-3.4f, 2.1f, -4.4f), look: new Vector3(0f, 1.36f, 0f), fov: 20.6f, h: 400),
+    (name: "boss2", dir: "Assets/_Game/Art/Characters/Boss2", prefab: "Boss2_Model.prefab",
+     cam: new Vector3(-3.4f, 2.1f, -4.4f), look: new Vector3(0f, 1.36f, 0f), fov: 20.6f, h: 400),
+    (name: "boss3", dir: "Assets/_Game/Art/Characters/Boss3", prefab: "Boss3_Model.prefab",
+     cam: new Vector3(-3.4f, 2.1f, -4.4f), look: new Vector3(0f, 1.36f, 0f), fov: 20.6f, h: 400),
 };
 const int W = 330, Cols = 7;
 var report = new List<string>();
