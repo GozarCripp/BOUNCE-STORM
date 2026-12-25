@@ -30,6 +30,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8113900763804499987}
+  - {fileID: 6872427191122339306}
   m_Father: {fileID: 3173854599375125746}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &356919903283949686
@@ -219,6 +220,37 @@ Transform:
   m_Children:
   - {fileID: 870600272898433905}
   m_Father: {fileID: 8666344007298218362}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &838520679024386545
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5462628412139237759}
+  m_Layer: 0
+  m_Name: SoftArmR
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5462628412139237759
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 838520679024386545}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.6012817, y: -0.35924536, z: 0.34603998, w: 0.6242271}
+  m_LocalPosition: {x: 0.000000009662472, y: 0.12027056, z: 0}
+  m_LocalScale: {x: 0.9999998, y: 0.9999999, z: 0.9999999}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1538712553409248389}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1057709197668194699
 GameObject:
@@ -1136,6 +1168,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5759350289144192958}
+  - {fileID: 5462628412139237759}
   m_Father: {fileID: 2009434673214589502}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4320512163994211430
@@ -2479,6 +2512,7 @@ SkinnedMeshRenderer:
   - {fileID: 5831881502354857527}
   - {fileID: 1731498577119971353}
   - {fileID: 8588857759438703135}
+  - {fileID: 6872427191122339306}
   - {fileID: 2009434673214589502}
   - {fileID: 1538712553409248389}
   - {fileID: 5759350289144192958}
@@ -2499,6 +2533,7 @@ SkinnedMeshRenderer:
   - {fileID: 5749886769420626896}
   - {fileID: 1090335652383722016}
   - {fileID: 6962839757575256160}
+  - {fileID: 5462628412139237759}
   - {fileID: 3441238861931156745}
   - {fileID: 5847859648840505134}
   - {fileID: 4846651509324868293}
@@ -2671,6 +2706,37 @@ Transform:
   m_Children:
   - {fileID: 4499985798347395699}
   m_Father: {fileID: 2419129525883416916}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &8175355826102259133
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6872427191122339306}
+  m_Layer: 0
+  m_Name: SoftArmL
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6872427191122339306
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8175355826102259133}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.6012817, y: 0.3592453, z: -0.34604004, w: 0.6242271}
+  m_LocalPosition: {x: 0.00000010780059, y: 0.12027058, z: 0.000000007450581}
+  m_LocalScale: {x: 1, y: 0.99999994, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 377479342544615119}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8239050998451792230
 GameObject:

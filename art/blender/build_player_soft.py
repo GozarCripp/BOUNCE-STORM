@@ -333,9 +333,9 @@ def _stack(rows, path, K):
     import numpy as np
     tmp = bpy.app.tempdir
     parts = []
-    for label, img in reversed(rows):                   # image arrays are bottom-up: first row ends on top
-        parts.append(img)
+    for label, img in rows:                             # the kit's image arrays run top to bottom
         parts.append(K['_label'](label, (img.shape[1], 44), tmp))
+        parts.append(img)
     K['_save'](np.concatenate(parts, axis=0), path)
     return path
 
