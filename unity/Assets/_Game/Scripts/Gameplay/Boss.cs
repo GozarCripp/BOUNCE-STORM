@@ -48,6 +48,10 @@ namespace BounceStorm.Gameplay
         [Tooltip("Bounces when she fires or is hurt.")]
         public Transform Rider;
 
+        // One model per boss, in Profiles order; Launch shows the stage's one and takes its turrets and rider.
+        [Serializable] public struct Model { public GameObject Root; public Transform[] Turrets; public Transform Rider; }
+        public Model[] Models;
+
         public event Action<Boss> Defeated;          // the moment her health runs out
         public event Action<Boss> Finished;          // after the defeat sequence; she is gone
         public event Action<Boss, string> Taunted;
@@ -82,7 +86,16 @@ namespace BounceStorm.Gameplay
         public void Launch(int stage, bool easy)
         {
             _stage = Mathf.Max(1, stage);
-            Current = Profiles[(_stage - 1) % Profiles.Length];
+            int who = (_stage - 1) % Profiles.Length;
+            Current = Profiles[who];
+            if (Models != null && who < Models.Length && Models[who].Root != null)
+            {
+                for (int i = 0; i < Models.Length; i++)
+                    if (Models[i].Root != null) Models[i].Root.SetActive(i == who);
+                Turrets = Models[who].Turrets;
+                Rider = Models[who].Rider;
+                if (Rider != null) _riderBase = Rider.localPosition;
+            }
             Tint(SkinRenderers, Current.Skin);
             Tint(HairRenderers, Current.Hair);
             Tint(OutfitRenderers, Current.Outfit);

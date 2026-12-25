@@ -25,6 +25,9 @@ namespace BounceStorm.Tests
             Difficulty.Set(false, stage);
             _director.SpawnBoss();
             var boss = _director.ActiveBoss;
+            for (int i = 0; i < boss.Models.Length; i++)
+                Assert.AreEqual(i == stage - 1, boss.Models[i].Root.activeSelf, $"only this stage's model shows (model {i + 1})");
+            Assert.AreSame(boss.Models[stage - 1].Rider, boss.Rider);
             yield return new WaitUntil(() => boss.Target.Hittable);
             boss.Target.TakeDamage(boss.Target.MaxHealth * 0.8f);     // into the last phase
             yield return null;
