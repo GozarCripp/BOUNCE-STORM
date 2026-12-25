@@ -65,6 +65,8 @@ namespace BounceStorm.Gameplay
         // Browser state
         float _x, _y, _t, _a, _c, _k, _ang, _pause, _flash, _deadT;
         int _stage;
+        const int Lanes = 9;
+        int _gap = 3, _gapDir = 1;     // Lady Lifeguard's open lanes
         // Rider bounce (stands in for the browser's jiggle rig until the real model)
         float _bounce, _bounceVel;
         Vector3 _riderBase;
@@ -142,7 +144,7 @@ namespace BounceStorm.Gameplay
             Place();
             if (_t > 110f && _pause <= 0f)
             {
-                FirePattern((ph + _stage - 1) % 3, dt);
+                FirePattern(PatternFor(ph, _stage), dt);
                 _k += dt;
                 if (_k >= 30f) { _k = 0f; Kick(3f); }
             }
@@ -152,6 +154,14 @@ namespace BounceStorm.Gameplay
         // ---- patterns (browser PAT table) --------------------------------------
         // Browser angles have y pointing down the screen; Unity's Z points up it,
         // so a browser angle a becomes -a here. Aimed shots use world positions directly.
+        // Which pattern a phase uses. Bosses 2 and 3 end on their own signature pattern (3 and 4);
+        // everything else is the browser's rotation, so each stage starts differently.
+        public static int PatternFor(int phase, int stage)
+        {
+            int boss = (Mathf.Max(1, stage) - 1) % Profiles.Length;
+            return phase == 2 && boss > 0 ? 2 + boss : (phase + Mathf.Max(1, stage) - 1) % 3;
+        }
+
         void FirePattern(int index, float dt)
         {
             float D = Difficulty.Current.FireRate;
@@ -201,6 +211,52 @@ namespace BounceStorm.Gameplay
                         for (int i = 0; i < n; i++) Shoot(aim + i / (float)n * 2f * Mathf.PI, 3.8f, 2);
                     }
                     break;
+
+                case 3:   // Coco-Bomba, coconut cannon: three slow heavy clusters lobbed at her + a two-speed blast ring
+                    _a += dt;
+                    if (_a >= 64f / D)
+                    {
+                        _a = 0f;
+                        float aim = AimFromMuzzle();
+                        for (int i = -1; i <= 1; i++) Coconut(aim + i * 0.42f, 2.1f);
+                    }
+                    _c += dt;
+                    if (_c >= 150f)
+                    {
+                        _c = 0f;
+                        int n = Mathf.RoundToInt(16f * D);
+                        for (int i = 0; i < n; i++)
+                        {
+                            float ring = i / (float)n * 2f * Mathf.PI + _t * 0.013f;
+                            Shoot(-ring, 1.7f, 1);
+                            Shoot(-(ring + Mathf.PI / n), 2.5f, 1);
+                        }
+                    }
+                    break;
+
+                case 4:   // Lady Lifeguard 9000, lane ropes: walls of bullets with a two-lane gap that walks one lane a volley + a whistle burst
+                    _a += dt;
+                    if (_a >= 30f / D)
+                    {
+                        _a = 0f;
+                        _gap = Mathf.Clamp(_gap + _gapDir, 0, Lanes - 2);
+                        if (_gap == 0 || _gap == Lanes - 2) _gapDir = -_gapDir;
+                        for (int i = 0; i < Lanes; i++)
+                        {
+                            if (i == _gap || i == _gap + 1) continue;
+                            float x = (i + 0.5f) / Lanes * Playfield.GameWidth;
+                            EnemyBullets.Instance?.Spawn(Playfield.EnemyToWorld(x, _y + MuzzleOffsetPx, BulletHeight),
+                                                         -Mathf.PI / 2f, Playfield.Speed(2.4f), 2);
+                        }
+                    }
+                    _c += dt;
+                    if (_c >= 130f)
+                    {
+                        _c = 0f;
+                        float aim = AimFromMuzzle();
+                        for (int i = 0; i < 3; i++) Shoot(aim, 3f + i * 0.45f, 0);
+                    }
+                    break;
             }
         }
 
@@ -216,6 +272,20 @@ namespace BounceStorm.Gameplay
 
         void Shoot(float angle, float speedPxPerFrame, int kind) =>
             EnemyBullets.Instance?.Spawn(Muzzle, angle, Playfield.Speed(speedPxPerFrame), kind);
+
+        // One "coconut": a bullet with six more packed around it, all flying the same way.
+        void Coconut(float angle, float speedPxPerFrame)
+        {
+            var bullets = EnemyBullets.Instance;
+            if (bullets == null) return;
+            float speed = Playfield.Speed(speedPxPerFrame), r = bullets.GlowRadius * 1.15f;
+            bullets.Spawn(Muzzle, angle, speed, 1);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * Mathf.PI / 3f;
+                bullets.Spawn(Muzzle + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r, angle, speed, 0);
+            }
+        }
 
         // ---- defeat --------------------------------------------------------------
         void Defeat()

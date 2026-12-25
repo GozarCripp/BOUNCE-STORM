@@ -149,7 +149,13 @@ Started 2026-12-21 after Phase 5 (David's choice: art before Balance 2). Rules: 
 - [ ] Boss taunt lines: classic anime and game homages (no exact copyrighted lines)
 
 ## Phase 8 — Feature: more stages and bosses
-- [ ] Bosses 2 and 3 (models + patterns)
+- [ ] Bosses 2 and 3 (models + patterns), split 2026-12-24 (David: "get coco bomba and the other 3rd boss laid out and executed"):
+  - [x] Patterns (code): each new boss ends on her own pattern, `Boss.PatternFor(phase, stage)`; phases 1 and 2 keep the browser's rotation. Captain Coco-Bomba, **coconut cannon**: three slow heavy clusters (one bullet with six packed round it) lobbed at the player, plus a two-speed blast ring. Lady Lifeguard 9000, **lane ropes**: walls of bullets falling in 9 lanes with a two-lane gap that walks one lane a volley, plus an aimed three-shot whistle burst. Tests `BossPatternTests` (47/47 pass). Not yet played by anyone or seen on the phone: numbers are first guesses for David to feel
+  - [ ] Boss 2 model, Captain Coco-Bomba (art session; GAME_DESIGN.md "Boss 2", same steps as Boss 1's 1a to 1f: head, outfit, battle-ring, game mesh, skinning with soft bones, intro pose + FBX + `Boss2_Model.prefab`; renders for David at each step)
+  - [ ] Boss 3 model, Lady Lifeguard 9000 (art session; same steps)
+  - [ ] Clips for both: idle, intro, hit, defeat (art session)
+  - [ ] Code: `Boss.prefab` shows the right model per stage (today stages 2 and 3 show Aqua-Zeta), turrets and rider wired per model; boss names already come from `Boss.Profiles`
+  - [ ] David plays stages 2 and 3 and tunes the two new patterns
 - [ ] New stage location beyond the beach
 - [ ] More enemy types
 
