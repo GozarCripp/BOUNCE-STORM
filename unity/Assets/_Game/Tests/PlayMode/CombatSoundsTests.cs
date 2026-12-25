@@ -14,7 +14,7 @@ namespace BounceStorm.Tests
         {
             var sounds = Object.FindAnyObjectByType<CombatSounds>();
             Assert.NotNull(sounds, "CombatSounds adds itself to the stage");
-            Assert.AreEqual(1, Object.FindObjectsByType<CombatSounds>(FindObjectsSortMode.None).Length, "only one");
+            Assert.AreEqual(1, Object.FindObjectsByType<CombatSounds>().Length, "only one");
 
             var target = new GameObject("Target").AddComponent<ShotTarget>();
             int before = sounds.Played;

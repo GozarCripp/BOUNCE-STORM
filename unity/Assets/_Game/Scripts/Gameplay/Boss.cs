@@ -78,7 +78,7 @@ namespace BounceStorm.Gameplay
         void Awake()
         {
             Target = GetComponent<ShotTarget>();
-            Target.Damaged += (t, d) => { _flash = 2f; Kick(0.5f); };
+            Target.Damaged += (t, d) => { _flash = 2f; Kick(0.5f); if (d >= BigHit) Flinch(); };
             Target.Destroyed += t => Defeat();
             if (Rider != null) _riderBase = Rider.localPosition;
         }
@@ -95,6 +95,7 @@ namespace BounceStorm.Gameplay
                 Turrets = Models[who].Turrets;
                 Rider = Models[who].Rider;
                 if (Rider != null) _riderBase = Rider.localPosition;
+                _anim = Models[who].Root.GetComponentInChildren<Animator>();   // starts on her intro pose
             }
             Tint(SkinRenderers, Current.Skin);
             Tint(HairRenderers, Current.Hair);
@@ -150,6 +151,7 @@ namespace BounceStorm.Gameplay
                 TauntFrames = 110f;
                 EnemyBullets.Instance?.ClearAll(scored: true);
                 Kick(8f);
+                Flinch();
                 Taunted?.Invoke(this, TauntText);
             }
 
@@ -308,6 +310,7 @@ namespace BounceStorm.Gameplay
             Target.Hittable = false;
             TauntFrames = 0f;
             Kick(10f);
+            if (_anim != null) _anim.SetTrigger(DefeatId);
             Defeated?.Invoke(this);
         }
 
@@ -322,6 +325,12 @@ namespace BounceStorm.Gameplay
         void Place() => transform.position = Playfield.EnemyToWorld(_x, _y + MuzzleOffsetPx, ModelHeight);
 
         void Kick(float m) => _bounceVel += m * 0.6f;
+
+        // Her hit clip: on a phase change and on a bomb-sized hit, not on every shot (about 12 a second).
+        const float BigHit = 20f;
+        static readonly int HitId = Animator.StringToHash("Hit"), DefeatId = Animator.StringToHash("Defeat");
+        Animator _anim;
+        void Flinch() { if (_anim != null && !Dead) _anim.SetTrigger(HitId); }
 
         void Animate(float dt)
         {
